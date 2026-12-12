@@ -1,0 +1,78 @@
+{
+  "meta": {
+    "name": "Demo Client",
+    "date": "2026-12-12",
+    "org": "Northwind Traders",
+    "contact": "demo@example.com"
+  },
+  "answers": [
+    {
+      "q": "01 What would you like to create?",
+      "a": ["Booking / appointment platform", "Web application / dashboard"]
+    },
+    {
+      "q": "02 Briefly describe your idea. What do you want the product to do?",
+      "a": ["A booking platform for a chain of salons: customers book appointments online, and staff manage their daily schedule from one dashboard."]
+    },
+    {
+      "q": "03 Is this a new project or an improvement to something that already exists?",
+      "a": ["New project"]
+    },
+    {
+      "q": "06 Who will use this product?",
+      "a": ["General public / customers", "Employees / staff", "Administrators"]
+    },
+    {
+      "q": "07 What is the main problem or difficulty these users face today?",
+      "a": ["Bookings happen over phone calls, double bookings happen, and customers cannot see availability."]
+    },
+    {
+      "q": "09 Will different types of users need different access or permissions?",
+      "a": ["Yes"]
+    },
+    {
+      "q": "10 Which features do you think the product should include? Select all that apply.",
+      "a": [
+        "User registration / login",
+        "Booking / scheduling",
+        "Payments / subscriptions",
+        "Notifications / email / SMS",
+        "Admin dashboard",
+        "Search / filters",
+        "Other: Calendar sync with Google Calendar"
+      ]
+    },
+    {
+      "q": "11 Describe the most important task a user should be able to complete. (Example: sign up, book a service, place an order.)",
+      "a": ["A customer picks a service, sees available slots and books one in under a minute."]
+    },
+    {
+      "q": "15 What style or look do you prefer?",
+      "a": ["Modern and professional", "Simple and minimal"]
+    },
+    {
+      "q": "19 Where should people be able to use the product?",
+      "a": ["Mobile phones", "Desktop / laptop", "All screen sizes"]
+    },
+    {
+      "q": "28 When would you ideally like the project to be completed?",
+      "a": ["Within 1-3 months"]
+    },
+    {
+      "q": "30 Do you have an estimated budget range for this project?",
+      "a": ["₹50,000-₹1,00,000"]
+    },
+    {
+      "q": "31 Would you prefer the project to be delivered in stages (first version, then additional features)?",
+      "a": ["Yes"]
+    },
+    {
+      "q": "32 What support might you need after the product is launched?",
+      "a": ["Bug fixes", "Regular maintenance / updates"]
+    },
+    {
+      "q": "35 What is the single most important thing this product must achieve?",
+      "a": ["Customers can book without calling, and staff can see the day's schedule at a glance."]
+    }
+  ]
+}

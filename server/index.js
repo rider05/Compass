@@ -37,7 +37,8 @@ const useSsl = process.env.DATABASE_SSL !== 'false';
 const pool = DATABASE_URL
   ? new pg.Pool({
       connectionString: DATABASE_URL,
-      ssl: useSsl ? { rejectUnauthorized: false } : false
+      ssl: useSsl ? { rejectUnauthorized: false } : false,
+      connectionTimeoutMillis: 10000
     })
   : null;
 
@@ -106,6 +107,19 @@ async function findReport(id) {
     };
   }
   return loadReports().find(r => r.id === id) || null;
+}
+
+/* Create the reports table on boot when a database is configured.
+   Safe to run repeatedly - the schema is idempotent. */
+async function ensureSchema() {
+  if (!pool) return;
+  try {
+    const sql = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8');
+    await pool.query(sql);
+    console.log('[compass] database schema ready');
+  } catch (err) {
+    console.error('[compass] could not prepare the database schema:', err.message);
+  }
 }
 
 /* ---------- Auth: HMAC-signed session cookie ---------- */
@@ -327,3 +341,4 @@ app.listen(PORT, () => {
   console.log(`[compass] listening on http://localhost:${PORT}`);
   console.log(`[compass] storage: ${pool ? 'Postgres' : 'local JSON (development fallback)'}`);
 });
+ensureSchema();
