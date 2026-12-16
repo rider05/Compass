@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { sections, allQuestions } from './questions.js';
+import { sections as defaultSections } from './questions.js';
 
 const emptyMeta = { name: '', date: '', org: '', contact: '' };
 const DRAFT_KEY = 'compass-draft';
@@ -13,10 +13,25 @@ export default function BriefForm() {
   const [draftRestored, setDraftRestored] = useState(false);
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState(1);
+  const [sections, setSections] = useState(defaultSections);
   const stepRef = useRef(null);
   const prevStep = useRef(step);
 
   const totalSteps = sections.length + 1;
+  const allQuestions = sections.flatMap(s => s.questions);
+
+  /* Use the questionnaire stored by the developer, when there is one. */
+  useEffect(() => {
+    fetch('/api/questions')
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => { if (Array.isArray(data) && data.length) setSections(data); })
+      .catch(() => { /* keep the bundled default */ });
+  }, []);
+
+  /* If the questionnaire shrank, do not strand the wizard on a missing step. */
+  useEffect(() => {
+    if (step > sections.length) setStep(sections.length);
+  }, [sections, step]);
 
   /* After moving between steps, scroll the step into view and put the caret in the first field. */
   useEffect(() => {

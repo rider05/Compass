@@ -141,3 +141,48 @@ test('developer can delete all reports', async () => {
   assert.equal((await res.json()).removed, 2);
   assert.equal((await (await authed(BASE + '/api/reports')).json()).length, 0);
 });
+
+test('the questionnaire is public and starts with the defaults', async () => {
+  const res = await fetch(BASE + '/api/questions');
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.ok(Array.isArray(data) && data.length > 0);
+  assert.ok(data[0].questions.length > 0);
+});
+
+test('only the developer can change the questionnaire', async () => {
+  const res = await fetch(BASE + '/api/questions', { ...json([]), method: 'PUT' });
+  assert.equal(res.status, 401);
+});
+
+test('the developer can edit and reset the questionnaire', async () => {
+  const original = await (await fetch(BASE + '/api/questions')).json();
+  const edited = JSON.parse(JSON.stringify(original));
+  edited[0].title = 'Renamed section';
+  edited[0].questions[0].text = 'Renamed question';
+
+  const put = await authed(BASE + '/api/questions', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(edited)
+  });
+  assert.equal(put.status, 200);
+
+  const saved = await (await fetch(BASE + '/api/questions')).json();
+  assert.equal(saved[0].title, 'Renamed section');
+  assert.equal(saved[0].questions[0].text, 'Renamed question');
+
+  const reset = await authed(BASE + '/api/questions', { method: 'DELETE' });
+  assert.equal(reset.status, 200);
+  const back = await (await fetch(BASE + '/api/questions')).json();
+  assert.equal(back[0].title, original[0].title);
+});
+
+test('the configuration summary is developer-only', async () => {
+  assert.equal((await fetch(BASE + '/api/config')).status, 401);
+  const res = await authed(BASE + '/api/config');
+  assert.equal(res.status, 200);
+  const cfg = await res.json();
+  assert.equal(cfg.storage, 'file');
+  assert.equal(cfg.encryption, true);
+});

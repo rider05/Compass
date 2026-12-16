@@ -3,13 +3,18 @@ import { useEffect, useState } from 'react';
 export default function Admin() {
   const [me, setMe] = useState(null);
   const [reports, setReports] = useState([]);
-  const [screen, setScreen] = useState('list'); // list | detail | settings
+  const [screen, setScreen] = useState('list'); // list | detail | settings | questions
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('newest');
   const [range, setRange] = useState('all');
   const [selected, setSelected] = useState(null);
   const [detailView, setDetailView] = useState('formatted');
-  const [autoRefresh, setAutoRefresh] = useState(false);
+  const [refreshSecs, setRefreshSecs] = useState(() => {
+    try { return Number(localStorage.getItem('compass-refresh')) || 0; } catch { return 0; }
+  });
+  const [config, setConfig] = useState(null);
+  const [questionSections, setQuestionSections] = useState(null);
+  const [questionsStatus, setQuestionsStatus] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -31,10 +36,34 @@ export default function Admin() {
   }, []);
 
   useEffect(() => {
-    if (!autoRefresh || !me || !me.authed) return;
-    const timer = setInterval(loadReports, 30000);
+    if (!refreshSecs || !me || !me.authed) return;
+    const timer = setInterval(loadReports, refreshSecs * 1000);
     return () => clearInterval(timer);
-  }, [autoRefresh, me]);
+  }, [refreshSecs, me]);
+
+  function changeRefresh(secs) {
+    setRefreshSecs(secs);
+    try { localStorage.setItem('compass-refresh', String(secs)); } catch { /* storage may be blocked */ }
+  }
+
+  /* Load the configuration summary and the questionnaire when those screens open. */
+  useEffect(() => {
+    if (!me || !me.authed) return;
+    if (screen === 'settings') {
+      fetch('/api/config')
+        .then(res => (res.ok ? res.json() : null))
+        .then(data => { if (data) setConfig(data); })
+        .catch(() => { /* leave the previous summary */ });
+    }
+    if (screen === 'questions') {
+      setQuestionSections(null);
+      setQuestionsStatus('');
+      fetch('/api/questions')
+        .then(res => (res.ok ? res.json() : null))
+        .then(data => { if (Array.isArray(data)) setQuestionSections(data); })
+        .catch(() => setQuestionsStatus('Could not load the questionnaire.'));
+    }
+  }, [screen, me]);
 
   async function login(e) {
     e.preventDefault();
@@ -106,6 +135,46 @@ export default function Admin() {
     setSelected(null);
     setScreen('list');
     loadReports();
+  }
+
+  function editSection(si, field, value) {
+    setQuestionSections(prev => prev.map((s, i) => (i === si ? { ...s, [field]: value } : s)));
+  }
+
+  function editQuestion(si, qi, field, value) {
+    setQuestionSections(prev => prev.map((s, i) => (i !== si ? s : {
+      ...s,
+      questions: s.questions.map((q, j) => (j === qi ? { ...q, [field]: value } : q))
+    })));
+  }
+
+  async function saveQuestions() {
+    setQuestionsStatus('Saving...');
+    try {
+      const res = await fetch('/api/questions', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(questionSections)
+      });
+      if (!res.ok) throw new Error();
+      setQuestionSections(await res.json());
+      setQuestionsStatus('Saved. The brief now uses these questions.');
+    } catch {
+      setQuestionsStatus('Could not save the questionnaire.');
+    }
+  }
+
+  async function resetQuestions() {
+    if (!window.confirm('Reset the questionnaire to the original questions?')) return;
+    setQuestionsStatus('');
+    try {
+      const res = await fetch('/api/questions', { method: 'DELETE' });
+      if (!res.ok) throw new Error();
+      setQuestionSections(await res.json());
+      setQuestionsStatus('Reset to the original questions.');
+    } catch {
+      setQuestionsStatus('Could not reset the questionnaire.');
+    }
   }
 
   if (!me) return <p className="admin-loading">Loading...</p>;
@@ -198,10 +267,12 @@ export default function Admin() {
       <div className="admin-head">
         <div>
           <p className="done-kicker">
-            {screen === 'list' ? 'Developer access' : `Developer access / ${screen === 'detail' ? 'Report' : 'Settings'}`}
+            {screen === 'list'
+              ? 'Developer access'
+              : `Developer access / ${screen === 'detail' ? 'Report' : screen === 'questions' ? 'Questionnaire' : 'Settings'}`}
           </p>
           <h2 className="login-title">
-            {screen === 'detail' ? 'Report' : screen === 'settings' ? 'Settings' : 'Submitted briefs'}
+            {screen === 'detail' ? 'Report' : screen === 'questions' ? 'Questionnaire' : screen === 'settings' ? 'Settings' : 'Submitted briefs'}
           </h2>
         </div>
         <div className="admin-head-actions">
@@ -212,17 +283,57 @@ export default function Admin() {
               <button className="btn btn-ghost" type="button" onClick={logout}>Sign out</button>
             </>
           ) : (
-            <button className="btn btn-ghost" type="button" onClick={() => setScreen('list')}>Back to reports</button>
+            <button className="btn btn-ghost" type="button" onClick={() => setScreen(screen === 'questions' ? 'settings' : 'list')}>
+              Back to {screen === 'questions' ? 'settings' : 'reports'}
+            </button>
           )}
         </div>
       </div>
 
       {screen === 'settings' && (
         <div className="admin-settings admin-settings-page">
-          <label className="setting">
-            <input type="checkbox" checked={autoRefresh} onChange={e => setAutoRefresh(e.target.checked)} />
-            Auto-refresh the list every 30 seconds
-          </label>
+          <div className="setting-row">
+            <div>
+              <p className="setting-title">Auto-refresh</p>
+              <p className="setting-sub">Reload the report list on an interval.</p>
+            </div>
+            <select
+              className="line setting-select"
+              aria-label="Auto-refresh interval"
+              value={refreshSecs}
+              onChange={e => changeRefresh(Number(e.target.value))}
+            >
+              <option value={0}>Off</option>
+              <option value={15}>Every 15 seconds</option>
+              <option value={30}>Every 30 seconds</option>
+              <option value={60}>Every 60 seconds</option>
+            </select>
+          </div>
+
+          <div className="setting-row">
+            <div>
+              <p className="setting-title">Questionnaire</p>
+              <p className="setting-sub">Edit the wording of the brief's sections and questions.</p>
+            </div>
+            <button className="btn btn-ghost" type="button" onClick={() => setScreen('questions')}>
+              Edit questions
+            </button>
+          </div>
+
+          {config && (
+            <div className="setting-row">
+              <div>
+                <p className="setting-title">Configuration</p>
+                <p className="setting-sub">
+                  Storage: {config.storage === 'postgres' ? 'Postgres' : 'Local JSON'}
+                  {' · '}Encryption: {config.encryption ? 'on' : 'off'}
+                  {' · '}Retention: {config.retentionDays ? `${config.retentionDays} days` : 'keep forever'}
+                  {' · '}Questionnaire: {config.questionsCustomized ? 'customized' : 'default'}
+                </p>
+              </div>
+            </div>
+          )}
+
           <div className="setting-danger">
             <div>
               <p className="setting-title">Delete all reports</p>
@@ -231,6 +342,48 @@ export default function Admin() {
             <button className="btn btn-ghost btn-danger" type="button" onClick={removeAll}>Delete all</button>
           </div>
         </div>
+      )}
+
+      {screen === 'questions' && (
+        <>
+          {questionsStatus && <p className="admin-settings-note" role="status">{questionsStatus}</p>}
+          {!questionSections ? (
+            <p className="admin-empty">{questionsStatus ? '' : 'Loading the questionnaire...'}</p>
+          ) : (
+            <>
+              {questionSections.map((s, si) => (
+                <div className="admin-settings" key={si}>
+                  <p className="setting-title">{s.num} · {s.title || 'Untitled section'}</p>
+                  <label className="admin-field">
+                    Section title
+                    <input className="line" value={s.title} onChange={e => editSection(si, 'title', e.target.value)} />
+                  </label>
+                  <label className="admin-field">
+                    Section intro
+                    <input className="line" value={s.sub || ''} onChange={e => editSection(si, 'sub', e.target.value)} />
+                  </label>
+                  {s.questions.map((q, qi) => (
+                    <div className="q-edit" key={q.id}>
+                      <span className="q-edit-num">{q.num}</span>
+                      <label className="admin-field">
+                        Question
+                        <input className="line" value={q.text} onChange={e => editQuestion(si, qi, 'text', e.target.value)} />
+                      </label>
+                      <label className="admin-field">
+                        Placeholder
+                        <input className="line" value={q.placeholder || ''} onChange={e => editQuestion(si, qi, 'placeholder', e.target.value)} />
+                      </label>
+                    </div>
+                  ))}
+                </div>
+              ))}
+              <div className="admin-settings-actions">
+                <button className="btn" type="button" onClick={saveQuestions}>Save changes</button>
+                <button className="btn btn-ghost" type="button" onClick={resetQuestions}>Reset to default</button>
+              </div>
+            </>
+          )}
+        </>
       )}
 
       {screen === 'detail' && selected && (

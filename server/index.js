@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+import { sections as defaultSections } from '../src/questions.js';
 
 /* Load a local .env when present. On Render the env vars are set directly. */
 try {
@@ -35,6 +36,7 @@ if (!process.env.SESSION_SECRET) {
 
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'reports.json');
+const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 
 /* Delete reports older than this many days. 0 keeps everything. */
 const RETENTION_DAYS = Number(process.env.RETENTION_DAYS || 0);
@@ -203,6 +205,54 @@ async function deleteAllReports() {
   const count = loadReports().length;
   saveReports([]);
   return count;
+}
+
+/* Key/value settings - Postgres in production, JSON file locally. */
+
+function loadSettings() {
+  try {
+    const data = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
+    return data && typeof data === 'object' ? data : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveSettings(settings) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2));
+}
+
+async function getSetting(key) {
+  if (pool) {
+    const { rows } = await pool.query('select value from settings where key = $1', [key]);
+    return rows.length ? rows[0].value : null;
+  }
+  return loadSettings()[key] ?? null;
+}
+
+async function setSetting(key, value) {
+  if (pool) {
+    await pool.query(
+      `insert into settings (key, value) values ($1, $2)
+       on conflict (key) do update set value = excluded.value, updated_at = now()`,
+      [key, value]
+    );
+    return;
+  }
+  const settings = loadSettings();
+  settings[key] = value;
+  saveSettings(settings);
+}
+
+async function deleteSetting(key) {
+  if (pool) {
+    await pool.query('delete from settings where key = $1', [key]);
+    return;
+  }
+  const settings = loadSettings();
+  delete settings[key];
+  saveSettings(settings);
 }
 
 /* Create the reports table on boot when a database is configured.
@@ -473,6 +523,85 @@ app.delete('/api/reports/:id', requireAuth, async (req, res) => {
     console.error('[compass] could not delete report:', err.message);
     res.status(500).json({ error: 'Could not delete the report.' });
   }
+});
+
+/* ---------- Questionnaire + configuration ---------- */
+
+/* Keep only the known fields, cap lengths, and drop malformed entries. */
+function sanitizeSections(input) {
+  if (!Array.isArray(input) || !input.length || input.length > 30) return null;
+  const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+  const seen = new Set();
+  const sections = input.map(s => {
+    if (!s || typeof s !== 'object') return null;
+    const questions = (Array.isArray(s.questions) ? s.questions.slice(0, 40) : []).map(q => {
+      if (!q || typeof q !== 'object') return null;
+      const id = text(q.id, 20);
+      const item = {
+        id,
+        num: text(q.num, 10),
+        type: ['long', 'text', 'multi', 'single'].includes(q.type) ? q.type : 'long',
+        text: text(q.text, 400),
+        placeholder: text(q.placeholder, 200)
+      };
+      if (q.rows) item.rows = Math.min(Math.max(Number(q.rows) || 2, 1), 10);
+      if (Array.isArray(q.options)) {
+        item.options = q.options.slice(0, 24).map(o => text(o, 120)).filter(Boolean);
+      }
+      if (q.other) item.other = true;
+      if (!id || !item.text || seen.has(id)) return null;
+      seen.add(id);
+      return item;
+    }).filter(Boolean);
+    const section = { num: text(s.num, 10), title: text(s.title, 120), sub: text(s.sub, 240), questions };
+    return section.title && questions.length ? section : null;
+  }).filter(Boolean);
+  return sections.length ? sections : null;
+}
+
+app.get('/api/questions', async (req, res) => {
+  try {
+    const stored = await getSetting('questions');
+    const parsed = stored ? JSON.parse(stored) : null;
+    res.json(Array.isArray(parsed) && parsed.length ? parsed : defaultSections);
+  } catch {
+    res.json(defaultSections);
+  }
+});
+
+app.put('/api/questions', requireAuth, async (req, res) => {
+  const clean = sanitizeSections(req.body);
+  if (!clean) return res.status(400).json({ error: 'Could not read the questionnaire.' });
+  try {
+    await setSetting('questions', JSON.stringify(clean));
+    res.json(clean);
+  } catch (err) {
+    console.error('[compass] could not save the questionnaire:', err.message);
+    res.status(500).json({ error: 'Could not save the questionnaire.' });
+  }
+});
+
+app.delete('/api/questions', requireAuth, async (req, res) => {
+  try {
+    await deleteSetting('questions');
+    res.json(defaultSections);
+  } catch (err) {
+    console.error('[compass] could not reset the questionnaire:', err.message);
+    res.status(500).json({ error: 'Could not reset the questionnaire.' });
+  }
+});
+
+app.get('/api/config', requireAuth, async (req, res) => {
+  let questionsCustomized = false;
+  try {
+    questionsCustomized = Boolean(await getSetting('questions'));
+  } catch { /* storage hiccup - report the default */ }
+  res.json({
+    storage: pool ? 'postgres' : 'file',
+    encryption: Boolean(REPORT_KEY),
+    retentionDays: RETENTION_DAYS,
+    questionsCustomized
+  });
 });
 
 /* ---------- Static client (production build) ---------- */

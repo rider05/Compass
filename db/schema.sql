@@ -13,3 +13,10 @@ create table if not exists public.reports (
 
 create index if not exists reports_submitted_at_idx
   on public.reports (submitted_at desc);
+
+-- Key/value app settings (e.g. a customized questionnaire).
+create table if not exists public.settings (
+  key text primary key,
+  value text not null,
+  updated_at timestamptz not null default now()
+);
