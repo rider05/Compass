@@ -12,6 +12,7 @@ export default function BriefForm() {
   const [error, setError] = useState('');
   const [draftRestored, setDraftRestored] = useState(false);
   const [step, setStep] = useState(0);
+  const [dir, setDir] = useState(1);
 
   const totalSteps = sections.length + 1;
 
@@ -64,6 +65,7 @@ export default function BriefForm() {
   }
 
   function go(next) {
+    setDir(next >= step ? 1 : -1);
     setStep(next);
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
@@ -221,7 +223,7 @@ export default function BriefForm() {
           </p>
         )}
 
-        <div className="wizard-step" key={step}>
+        <div className="wizard-step" key={step} style={{ '--from-x': dir < 0 ? '-24px' : '24px' }}>
           {step === 0 ? (
             <>
               <h2 className="wizard-title">Your details</h2>
@@ -241,8 +243,8 @@ export default function BriefForm() {
               </h2>
               <p className="wizard-sub">{section.sub}</p>
 
-              {section.questions.map(q => (
-                <div className="q" key={q.id}>
+              {section.questions.map((q, i) => (
+                <div className="q" key={q.id} style={{ '--i': i }}>
                   <p className="q-title"><span className="num">{q.num}</span>{q.text}</p>
 
                   {q.type === 'long' && (

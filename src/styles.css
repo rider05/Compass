@@ -334,7 +334,11 @@ body {
   display: block;
   font: 500 12px/1.4 var(--sans);
   color: var(--muted);
+  transition: color .25s var(--ease-out);
 }
+
+.meta label:focus-within,
+.login-form label:focus-within { color: var(--accent-ink); }
 
 .meta input {
   display: block;
@@ -446,10 +450,10 @@ section { margin-top: 52px; scroll-margin-top: 72px; }
   font-size: 13.5px;
   cursor: pointer;
   transition:
-    border-color .2s var(--ease-out),
-    background-color .2s var(--ease-out),
-    color .2s var(--ease-out),
-    transform .2s var(--ease-out);
+    border-color .3s var(--ease-out),
+    background-color .3s var(--ease-out),
+    color .3s var(--ease-out),
+    transform .25s var(--ease-spring);
 }
 
 .opt:hover { border-color: var(--accent); transform: translateY(-1px); }
@@ -572,7 +576,20 @@ section { margin-top: 52px; scroll-margin-top: 72px; }
 .wizard-step { min-height: 360px; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .wizard-step { animation: rise .35s var(--ease-out) both; }
+  .wizard-step { animation: step-in .45s var(--ease-out) both; }
+  .wizard-step .q { animation: rise .45s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 45ms); }
+  .wizard-tick.is-current { animation: tick-pop .45s var(--ease-spring); }
+}
+
+@keyframes step-in {
+  from { opacity: 0; transform: translateX(var(--from-x, 24px)); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes tick-pop {
+  0% { transform: scaleY(.6); }
+  50% { transform: scaleY(1.6); }
+  100% { transform: scaleY(1); }
 }
 
 .wizard-nav {
@@ -665,6 +682,10 @@ section { margin-top: 52px; scroll-margin-top: 72px; }
 
 .done-title { margin: 0 0 8px; font-size: 28px; font-weight: 600; letter-spacing: -.02em; }
 .done-text { margin: 0 auto 20px; color: var(--muted); max-width: 38ch; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .done-panel { animation: rise .5s var(--ease-out) both; }
+}
 
 /* ---------- Admin / login ---------- */
 
@@ -994,21 +1015,6 @@ section { margin-top: 52px; scroll-margin-top: 72px; }
   to { transform: rotate(0deg); }
 }
 
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .sec-head, .q {
-      animation: reveal linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 30%;
-    }
-  }
-}
-
-@keyframes reveal {
-  from { opacity: 0; transform: translateY(16px); }
-  to { opacity: 1; transform: none; }
-}
-
 /* Theme switch wipes in from the toggle button */
 ::view-transition-old(root),
 ::view-transition-new(root) {
@@ -1026,7 +1032,8 @@ section { margin-top: 52px; scroll-margin-top: 72px; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
   .masthead h1, .lede, .masthead-chips, .why, .meta,
-  .sec-head, .q, .opt:has(input:checked), .compass-needle, .login-needle { animation: none !important; }
+  .sec-head, .q, .opt:has(input:checked), .compass-needle, .login-needle,
+  .wizard-step, .wizard-tick.is-current, .done-panel { animation: none !important; }
   ::view-transition-new(root) { animation: none !important; }
 }
 
