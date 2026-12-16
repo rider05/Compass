@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Compass">
+  <circle cx="32" cy="32" r="30" fill="#234B3A"/>
+  <circle cx="32" cy="32" r="23" fill="none" stroke="#C5A253" stroke-opacity=".45" stroke-width="2"/>
+  <polygon points="32,12 40.5,32 32,27.5 23.5,32" fill="#C5A253"/>
+  <polygon points="32,52 23.5,32 32,36.5 40.5,32" fill="#FAF3E0" opacity=".55"/>
+  <circle cx="32" cy="32" r="3.5" fill="#FAF3E0"/>
+</svg>
