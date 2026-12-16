@@ -48,8 +48,8 @@ export default function Admin() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Could not sign in.');
+      offerToSaveCredentials();
       setMe({ authed: true, user: data.user });
-      setPassword('');
       loadReports();
     } catch (err) {
       setError(err.message);
@@ -58,9 +58,23 @@ export default function Admin() {
     }
   }
 
+  /* Ask the browser's password manager to save this login.
+     Credential Management covers Chrome/Edge; other browsers use their own
+     form heuristics - they see the filled form unmount after a successful sign-in. */
+  function offerToSaveCredentials() {
+    try {
+      if (window.PasswordCredential && navigator.credentials) {
+        navigator.credentials
+          .store(new PasswordCredential({ id: username, name: username, password }))
+          .catch(() => { /* the browser declined */ });
+      }
+    } catch { /* unsupported */ }
+  }
+
   async function logout() {
     await fetch('/api/logout', { method: 'POST' });
     setMe({ authed: false, user: null });
+    setPassword('');
     setReports([]);
     setSelected(null);
     setScreen('list');
