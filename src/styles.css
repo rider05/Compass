@@ -569,7 +569,7 @@ section { margin-top: 52px; scroll-margin-top: 72px; }
 }
 
 .wizard-num {
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--accent-ink);
   font-variant-numeric: tabular-nums;
@@ -683,7 +683,7 @@ section { margin-top: 52px; scroll-margin-top: 72px; }
   color: var(--accent-ink);
 }
 
-.done-title { margin: 0 0 8px; font-size: 28px; font-weight: 600; letter-spacing: -.02em; }
+.done-title { margin: 0 0 8px; font-size: 24px; font-weight: 600; letter-spacing: -.02em; }
 .done-text { margin: 0 auto 20px; color: var(--muted); max-width: 38ch; }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -758,7 +758,7 @@ section { margin-top: 52px; scroll-margin-top: 72px; }
 .password-toggle:hover { text-decoration: underline; }
 .password-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-.login-title { margin: 0 0 6px; font-size: 26px; font-weight: 600; letter-spacing: -.02em; }
+.login-title { margin: 0 0 6px; font-size: 24px; font-weight: 600; letter-spacing: -.02em; }
 .login-hint { margin: 0 0 20px; font-size: 16px; color: var(--muted); }
 
 .login-form { display: grid; gap: 16px; max-width: 360px; }
