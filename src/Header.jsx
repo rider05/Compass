@@ -68,7 +68,7 @@ export function Masthead() {
       </p>
       <ul className="masthead-chips">
         <li>42 questions</li>
-        <li>9 sections</li>
+        <li>10 steps</li>
         <li>No technical knowledge required</li>
       </ul>
     </header>
