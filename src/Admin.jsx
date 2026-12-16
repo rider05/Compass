@@ -833,7 +833,7 @@ export default function Admin({ onQuestionsChange }) {
       {screen === 'list' && (
         <>
           <p className="admin-stats">
-            {reports.length} briefs · {reports.filter(r => (r.status || 'new') === 'new').length} new · {weekCount} in the last 7 days · {totalAnswers} answers collected
+            {reports.length} {reports.length === 1 ? 'brief' : 'briefs'} · {reports.filter(r => (r.status || 'new') === 'new').length} new · {weekCount} in the last 7 days · {totalAnswers} {totalAnswers === 1 ? 'answer' : 'answers'} collected
           </p>
 
           <div className="admin-toolbar">

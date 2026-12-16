@@ -1519,6 +1519,18 @@ html:active-view-transition-type(theme)::view-transition-new(root) { animation: 
   .meta input, .line, textarea, .other, .login-form input { font-size: 16px; }
   .opt .other { width: 80px; }
   .opt .other:focus { width: 150px; }
+
+  /* Admin action rows stack as tidy full-width buttons */
+  .admin-head-actions { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .admin-head-actions .btn { width: 100%; }
+  .report { align-items: flex-start; }
+  .report-actions { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .report-actions .btn { width: 100%; justify-content: center; }
+  .report-detail-foot { display: grid; grid-template-columns: 1fr 1fr; }
+  .report-detail-foot .btn { width: 100%; justify-content: center; }
+  .admin-search-label { flex: 1 1 100%; max-width: none; }
+  .admin-select-label { flex: 1 1 calc(50% - 12px); }
+  .admin-select-label select { width: 100%; min-width: 0; }
 }
 
 /* ---------- Print ---------- */
