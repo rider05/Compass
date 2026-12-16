@@ -8,8 +8,16 @@ create table if not exists public.reports (
   submitted_at timestamptz not null default now(),
   meta jsonb not null default '{}'::jsonb,
   answers jsonb not null default '[]'::jsonb,
-  answers_count integer not null default 0
+  answers_count integer not null default 0,
+  status text not null default 'new',
+  notes jsonb not null default '""'::jsonb
 );
+
+alter table public.reports
+  add column if not exists status text not null default 'new';
+
+alter table public.reports
+  add column if not exists notes jsonb not null default '""'::jsonb;
 
 create index if not exists reports_submitted_at_idx
   on public.reports (submitted_at desc);

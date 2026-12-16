@@ -123,6 +123,43 @@ test('detail and download are decrypted for the developer', async () => {
   assert.equal((await all.json()).length, 1);
 });
 
+test('developer can update report status and sealed notes', async () => {
+  const unauthed = await fetch(`${BASE}/api/reports/${reportId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'reviewed' })
+  });
+  assert.equal(unauthed.status, 401);
+
+  const bad = await authed(`${BASE}/api/reports/${reportId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'bogus' })
+  });
+  assert.equal(bad.status, 400);
+
+  const patch = await authed(`${BASE}/api/reports/${reportId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'proposal_sent', notes: 'Follow up on Friday' })
+  });
+  assert.equal(patch.status, 200);
+  const updated = await patch.json();
+  assert.equal(updated.status, 'proposal_sent');
+  assert.equal(updated.notes, 'Follow up on Friday');
+
+  const raw = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'reports.json'), 'utf8'));
+  assert.equal(raw[0].notes.enc, 1);
+  assert.ok(!JSON.stringify(raw).includes('Follow up on Friday'));
+
+  const csvRes = await authed(BASE + '/api/reports/export?format=csv');
+  assert.equal(csvRes.status, 200);
+  const csvText = await csvRes.text();
+  assert.ok(csvText.includes('Test Client'));
+  assert.ok(csvText.includes('proposal_sent'));
+  assert.ok(csvText.includes('Follow up on Friday'));
+});
+
 test('developer can delete a report', async () => {
   const res = await authed(`${BASE}/api/reports/${reportId}`, { method: 'DELETE' });
   assert.equal(res.status, 200);

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+import { MongoClient } from 'mongodb';
 import { sections as defaultSections } from '../src/questions.js';
 
 /* Load a local .env when present. On Render the env vars are set directly. */
@@ -65,6 +66,11 @@ const pool = DATABASE_URL
     })
   : null;
 
+/* Optional MongoDB storage - takes precedence over Postgres when set. */
+const MONGODB_URI = process.env.MONGODB_URI || '';
+const mongoClient = MONGODB_URI ? new MongoClient(MONGODB_URI, { serverSelectionTimeoutMS: 10000 }) : null;
+const mongoDb = mongoClient ? mongoClient.db() : null;
+
 /* Local JSON fallback, used only in development when Postgres is not configured. */
 
 function loadReports() {
@@ -106,19 +112,51 @@ function open(value) {
   return JSON.parse(text);
 }
 
+const VALID_STATUSES = ['new', 'reviewed', 'proposal_sent', 'archived'];
+
+function openNotes(value) {
+  if (value == null || value === '') return '';
+  const opened = open(value);
+  return typeof opened === 'string' ? opened : '';
+}
+
+function normalizeStatus(status) {
+  return VALID_STATUSES.includes(status) ? status : 'new';
+}
+
 /* Storage API - Postgres in production, JSON file locally. */
 
 async function insertReport(report) {
-  const row = { ...report, meta: seal(report.meta), answers: seal(report.answers) };
+  const row = {
+    ...report,
+    status: 'new',
+    notes: seal(''),
+    meta: seal(report.meta),
+    answers: seal(report.answers)
+  };
+  if (mongoDb) {
+    await mongoDb.collection('reports').insertOne({
+      _id: row.id,
+      submittedAt: new Date(row.submittedAt),
+      meta: row.meta,
+      answers: row.answers,
+      answersCount: report.answers.length,
+      status: row.status,
+      notes: row.notes
+    });
+    return;
+  }
   if (pool) {
     await pool.query(
-      'insert into reports (id, submitted_at, meta, answers, answers_count) values ($1, $2, $3, $4, $5)',
+      'insert into reports (id, submitted_at, meta, answers, answers_count, status, notes) values ($1, $2, $3, $4, $5, $6, $7)',
       [
         row.id,
         row.submittedAt,
         JSON.stringify(row.meta),
         JSON.stringify(row.answers),
-        report.answers.length
+        report.answers.length,
+        row.status,
+        JSON.stringify(row.notes)
       ]
     );
     return;
@@ -129,21 +167,63 @@ async function insertReport(report) {
 }
 
 async function listReports() {
+  if (mongoDb) {
+    const docs = await mongoDb.collection('reports')
+      .find({}, { projection: { meta: 1, answersCount: 1, submittedAt: 1 } })
+      .sort({ submittedAt: -1 })
+      .toArray();
+    return docs.map(d => ({
+      id: d._id,
+      submittedAt: new Date(d.submittedAt).toISOString(),
+      meta: open(d.meta),
+      answers: open(d.answers),
+      count: d.answersCount,
+      status: normalizeStatus(d.status),
+      notes: openNotes(d.notes)
+    }));
+  }
   if (pool) {
     const { rows } = await pool.query(
-      'select id, submitted_at, meta, answers_count from reports order by submitted_at desc'
+      'select id, submitted_at, meta, answers, answers_count, status, notes from reports order by submitted_at desc'
     );
     return rows.map(r => ({
       id: r.id,
       submittedAt: new Date(r.submitted_at).toISOString(),
       meta: open(r.meta),
-      count: r.answers_count
+      answers: open(r.answers),
+      count: r.answers_count,
+      status: normalizeStatus(r.status),
+      notes: openNotes(r.notes)
     }));
   }
-  return loadReports().map(r => ({ id: r.id, submittedAt: r.submittedAt, meta: open(r.meta), count: r.answers_count || (Array.isArray(r.answers) ? r.answers.length : 0) }));
+  return loadReports().map(r => {
+    const answers = open(r.answers);
+    return {
+      id: r.id,
+      submittedAt: r.submittedAt,
+      meta: open(r.meta),
+      answers,
+      count: r.answers_count || (Array.isArray(answers) ? answers.length : 0),
+      status: normalizeStatus(r.status),
+      notes: openNotes(r.notes)
+    };
+  });
 }
 
 async function findReport(id) {
+  if (mongoDb) {
+    const d = await mongoDb.collection('reports').findOne({ _id: id });
+    return d
+      ? {
+          id: d._id,
+          submittedAt: new Date(d.submittedAt).toISOString(),
+          meta: open(d.meta),
+          answers: open(d.answers),
+          status: normalizeStatus(d.status),
+          notes: openNotes(d.notes)
+        }
+      : null;
+  }
   if (pool) {
     const { rows } = await pool.query('select * from reports where id::text = $1', [id]);
     if (!rows.length) return null;
@@ -152,14 +232,75 @@ async function findReport(id) {
       id: r.id,
       submittedAt: new Date(r.submitted_at).toISOString(),
       meta: open(r.meta),
-      answers: open(r.answers)
+      answers: open(r.answers),
+      status: normalizeStatus(r.status),
+      notes: openNotes(r.notes)
     };
   }
   const r = loadReports().find(x => x.id === id);
-  return r ? { ...r, meta: open(r.meta), answers: open(r.answers) } : null;
+  return r
+    ? {
+        ...r,
+        meta: open(r.meta),
+        answers: open(r.answers),
+        status: normalizeStatus(r.status),
+        notes: openNotes(r.notes)
+      }
+    : null;
+}
+
+async function updateReport(id, patch) {
+  const hasStatus = typeof patch.status === 'string' && VALID_STATUSES.includes(patch.status);
+  const hasNotes = typeof patch.notes === 'string';
+  const cleanNotes = hasNotes ? patch.notes.slice(0, 5000) : null;
+
+  if (mongoDb) {
+    const existing = await findReport(id);
+    if (!existing) return null;
+    const nextStatus = hasStatus ? patch.status : existing.status;
+    const nextNotes = hasNotes ? cleanNotes : existing.notes;
+    await mongoDb.collection('reports').updateOne(
+      { _id: id },
+      { $set: { status: nextStatus, notes: seal(nextNotes) } }
+    );
+    return { ...existing, status: nextStatus, notes: nextNotes };
+  }
+
+  if (pool) {
+    const existing = await findReport(id);
+    if (!existing) return null;
+    const nextStatus = hasStatus ? patch.status : existing.status;
+    const nextNotes = hasNotes ? cleanNotes : existing.notes;
+    await pool.query(
+      'update reports set status = $2, notes = $3 where id::text = $1',
+      [id, nextStatus, JSON.stringify(seal(nextNotes))]
+    );
+    return { ...existing, status: nextStatus, notes: nextNotes };
+  }
+
+  const reports = loadReports();
+  const idx = reports.findIndex(x => x.id === id);
+  if (idx < 0) return null;
+  const cur = reports[idx];
+  const nextStatus = hasStatus ? patch.status : normalizeStatus(cur.status);
+  const nextNotes = hasNotes ? cleanNotes : openNotes(cur.notes);
+  reports[idx] = { ...cur, status: nextStatus, notes: seal(nextNotes) };
+  saveReports(reports);
+  return {
+    id: cur.id,
+    submittedAt: cur.submittedAt,
+    meta: open(cur.meta),
+    answers: open(cur.answers),
+    status: nextStatus,
+    notes: nextNotes
+  };
 }
 
 async function deleteReport(id) {
+  if (mongoDb) {
+    const result = await mongoDb.collection('reports').deleteOne({ _id: id });
+    return result.deletedCount > 0;
+  }
   if (pool) {
     const result = await pool.query('delete from reports where id::text = $1', [id]);
     return result.rowCount > 0;
@@ -172,20 +313,43 @@ async function deleteReport(id) {
 }
 
 async function allReports() {
+  if (mongoDb) {
+    const docs = await mongoDb.collection('reports').find().sort({ submittedAt: -1 }).toArray();
+    return docs.map(d => ({
+      id: d._id,
+      submittedAt: new Date(d.submittedAt).toISOString(),
+      meta: open(d.meta),
+      answers: open(d.answers),
+      status: normalizeStatus(d.status),
+      notes: openNotes(d.notes)
+    }));
+  }
   if (pool) {
     const { rows } = await pool.query('select * from reports order by submitted_at desc');
     return rows.map(r => ({
       id: r.id,
       submittedAt: new Date(r.submitted_at).toISOString(),
       meta: open(r.meta),
-      answers: open(r.answers)
+      answers: open(r.answers),
+      status: normalizeStatus(r.status),
+      notes: openNotes(r.notes)
     }));
   }
-  return loadReports().map(r => ({ ...r, meta: open(r.meta), answers: open(r.answers) }));
+  return loadReports().map(r => ({
+    ...r,
+    meta: open(r.meta),
+    answers: open(r.answers),
+    status: normalizeStatus(r.status),
+    notes: openNotes(r.notes)
+  }));
 }
 
 async function pruneReports() {
   if (!RETENTION_DAYS) return;
+  if (mongoDb) {
+    await mongoDb.collection('reports').deleteMany({ submittedAt: { $lt: new Date(Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000) } });
+    return;
+  }
   if (pool) {
     await pool.query(
       "delete from reports where submitted_at < now() - ($1 || ' days')::interval",
@@ -198,6 +362,10 @@ async function pruneReports() {
 }
 
 async function deleteAllReports() {
+  if (mongoDb) {
+    const result = await mongoDb.collection('reports').deleteMany({});
+    return result.deletedCount;
+  }
   if (pool) {
     const result = await pool.query('delete from reports');
     return result.rowCount;
@@ -224,6 +392,10 @@ function saveSettings(settings) {
 }
 
 async function getSetting(key) {
+  if (mongoDb) {
+    const doc = await mongoDb.collection('settings').findOne({ _id: key });
+    return doc ? doc.value : null;
+  }
   if (pool) {
     const { rows } = await pool.query('select value from settings where key = $1', [key]);
     return rows.length ? rows[0].value : null;
@@ -232,6 +404,10 @@ async function getSetting(key) {
 }
 
 async function setSetting(key, value) {
+  if (mongoDb) {
+    await mongoDb.collection('settings').updateOne({ _id: key }, { $set: { value, updatedAt: new Date() } }, { upsert: true });
+    return;
+  }
   if (pool) {
     await pool.query(
       `insert into settings (key, value) values ($1, $2)
@@ -246,6 +422,10 @@ async function setSetting(key, value) {
 }
 
 async function deleteSetting(key) {
+  if (mongoDb) {
+    await mongoDb.collection('settings').deleteOne({ _id: key });
+    return;
+  }
   if (pool) {
     await pool.query('delete from settings where key = $1', [key]);
     return;
@@ -258,6 +438,15 @@ async function deleteSetting(key) {
 /* Create the reports table on boot when a database is configured.
    Safe to run repeatedly - the schema is idempotent. */
 async function ensureSchema() {
+  if (mongoDb) {
+    try {
+      await mongoDb.collection('reports').createIndex({ submittedAt: -1 });
+      console.log('[compass] MongoDB indexes ready');
+    } catch (err) {
+      console.error('[compass] could not prepare MongoDB indexes:', err.message);
+    }
+    return;
+  }
   if (!pool) return;
   try {
     const sql = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8');
@@ -445,11 +634,46 @@ app.get('/api/reports', requireAuth, async (req, res) => {
   }
 });
 
+function csvCell(value) {
+  let text = String(value ?? '').replace(/\r?\n/g, ' ');
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+function toCsv(reports) {
+  const header = ['ID', 'Submitted At', 'Status', 'Name', 'Organization', 'Contact', 'Date', 'Answers Count', 'Notes', 'Answers'];
+  const rows = [header.map(csvCell).join(',')];
+  for (const r of reports) {
+    const m = r.meta || {};
+    const answers = Array.isArray(r.answers) ? r.answers : [];
+    const summary = answers.map(item => `${item.q}: ${(item.a || []).join('; ')}`).join(' | ');
+    rows.push([
+      r.id,
+      r.submittedAt,
+      r.status || 'new',
+      m.name || '',
+      m.org || '',
+      m.contact || '',
+      m.date || '',
+      answers.length,
+      r.notes || '',
+      summary
+    ].map(csvCell).join(','));
+  }
+  return rows.join('\r\n');
+}
+
 /* Must stay above /api/reports/:id so "export" is not read as an id. */
 app.get('/api/reports/export', requireAuth, async (req, res) => {
   try {
+    const reports = await allReports();
+    if (req.query.format === 'csv') {
+      res.setHeader('Content-Disposition', 'attachment; filename="compass-reports.csv"');
+      res.type('text/csv; charset=utf-8').send(toCsv(reports));
+      return;
+    }
     res.setHeader('Content-Disposition', 'attachment; filename="compass-reports.json"');
-    res.json(await allReports());
+    res.json(reports);
   } catch (err) {
     console.error('[compass] could not export reports:', err.message);
     res.status(500).json({ error: 'Could not export reports.' });
@@ -462,12 +686,14 @@ function toMarkdown(r) {
     '# Compass - Client Brief',
     '',
     `- **Submitted:** ${r.submittedAt}`,
-    `- **Report ID:** ${r.id}`
+    `- **Report ID:** ${r.id}`,
+    `- **Status:** ${r.status || 'new'}`
   ];
   if (m.name) lines.push(`- **Name:** ${m.name}`);
   if (m.org) lines.push(`- **Business / organization:** ${m.org}`);
   if (m.contact) lines.push(`- **Email / phone:** ${m.contact}`);
   if (m.date) lines.push(`- **Date:** ${m.date}`);
+  if (r.notes) lines.push('', '## Developer Notes', '', r.notes);
   lines.push('');
   for (const item of r.answers) {
     lines.push(`## ${item.q}`, '');
@@ -504,6 +730,27 @@ app.get('/api/reports/:id', requireAuth, async (req, res) => {
   } catch (err) {
     console.error('[compass] could not load report:', err.message);
     res.status(500).json({ error: 'Could not load the report.' });
+  }
+});
+
+app.patch('/api/reports/:id', requireAuth, async (req, res) => {
+  const { status, notes } = req.body || {};
+  if (status !== undefined && !VALID_STATUSES.includes(status)) {
+    return res.status(400).json({ error: 'Invalid status.' });
+  }
+  if (notes !== undefined && typeof notes !== 'string') {
+    return res.status(400).json({ error: 'Notes must be text.' });
+  }
+  if (status === undefined && notes === undefined) {
+    return res.status(400).json({ error: 'Nothing to update.' });
+  }
+  try {
+    const updated = await updateReport(req.params.id, { status, notes });
+    if (!updated) return res.status(404).json({ error: 'Report not found.' });
+    res.json(updated);
+  } catch (err) {
+    console.error('[compass] could not update report:', err.message);
+    res.status(500).json({ error: 'Could not update the report.' });
   }
 });
 
@@ -597,7 +844,7 @@ app.get('/api/config', requireAuth, async (req, res) => {
     questionsCustomized = Boolean(await getSetting('questions'));
   } catch { /* storage hiccup - report the default */ }
   res.json({
-    storage: pool ? 'postgres' : 'file',
+    storage: mongoDb ? 'mongodb' : pool ? 'postgres' : 'file',
     encryption: Boolean(REPORT_KEY),
     retentionDays: RETENTION_DAYS,
     questionsCustomized
@@ -617,6 +864,6 @@ if (fs.existsSync(dist)) {
 
 app.listen(PORT, () => {
   console.log(`[compass] listening on http://localhost:${PORT}`);
-  console.log(`[compass] storage: ${pool ? 'Postgres' : 'local JSON (development fallback)'}`);
+  console.log(`[compass] storage: ${mongoDb ? 'MongoDB' : pool ? 'Postgres' : 'local JSON (development fallback)'}`);
 });
 ensureSchema();

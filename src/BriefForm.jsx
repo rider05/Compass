@@ -1,37 +1,91 @@
 import { useEffect, useRef, useState } from 'react';
 import { sections as defaultSections } from './questions.js';
 
-const emptyMeta = { name: '', date: '', org: '', contact: '' };
 const DRAFT_KEY = 'compass-draft';
 
-export default function BriefForm() {
-  const [meta, setMeta] = useState(emptyMeta);
+function todayISO() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function makeEmptyMeta() {
+  return { name: '', date: todayISO(), org: '', contact: '' };
+}
+
+function buildPayloadAnswers(questions, answers, other) {
+  return questions.map(q => {
+    let picked = [];
+    const a = answers[q.id];
+    if (Array.isArray(a)) picked = [...a];
+    else if (typeof a === 'string' && a.trim()) picked = [a.trim()];
+
+    if (q.other) {
+      const extra = (other[q.id] || '').trim();
+      if (extra) {
+        const entry = `Other: ${extra}`;
+        const idx = picked.indexOf('Other');
+        if (idx >= 0) picked[idx] = entry;
+        else picked.push(entry);
+      }
+    }
+    return picked.length ? { id: q.id, q: `${q.num} ${q.text}`, a: picked } : null;
+  }).filter(Boolean);
+}
+
+function toClientMarkdown(meta, payloadAnswers) {
+  const lines = ['# Compass - Client Brief', ''];
+  if (meta.name) lines.push(`- **Name:** ${meta.name}`);
+  if (meta.org) lines.push(`- **Business / organization:** ${meta.org}`);
+  if (meta.contact) lines.push(`- **Email / phone:** ${meta.contact}`);
+  if (meta.date) lines.push(`- **Date:** ${meta.date}`);
+  lines.push('');
+  for (const item of payloadAnswers) {
+    lines.push(`## ${item.q}`, '');
+    for (const v of item.a) lines.push(`- ${v}`);
+    lines.push('');
+  }
+  return lines.join('\n');
+}
+
+function downloadMarkdown(meta, payloadAnswers) {
+  const md = toClientMarkdown(meta, payloadAnswers);
+  const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const slug = (meta.org || meta.name || 'client').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'client';
+  a.href = url;
+  a.download = `compass-brief-${slug}.md`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+export default function BriefForm({ sections = defaultSections }) {
+  const [meta, setMeta] = useState(makeEmptyMeta);
   const [answers, setAnswers] = useState({});
   const [other, setOther] = useState({});
   const [status, setStatus] = useState('idle');
   const [error, setError] = useState('');
   const [draftRestored, setDraftRestored] = useState(false);
+  const [lastSubmitted, setLastSubmitted] = useState(null);
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState(1);
-  const [sections, setSections] = useState(defaultSections);
   const stepRef = useRef(null);
   const prevStep = useRef(step);
 
-  const totalSteps = sections.length + 1;
+  const totalSteps = sections.length + 2;
+  const reviewStep = totalSteps - 1;
+  const isReview = step === reviewStep;
   const allQuestions = sections.flatMap(s => s.questions);
-
-  /* Use the questionnaire stored by the developer, when there is one. */
-  useEffect(() => {
-    fetch('/api/questions')
-      .then(res => (res.ok ? res.json() : null))
-      .then(data => { if (Array.isArray(data) && data.length) setSections(data); })
-      .catch(() => { /* keep the bundled default */ });
-  }, []);
 
   /* If the questionnaire shrank, do not strand the wizard on a missing step. */
   useEffect(() => {
-    if (step > sections.length) setStep(sections.length);
-  }, [sections, step]);
+    if (step > totalSteps - 1) setStep(totalSteps - 1);
+  }, [totalSteps, step]);
 
   /* After moving between steps, scroll the step into view and put the caret in the first field. */
   useEffect(() => {
@@ -49,10 +103,14 @@ export default function BriefForm() {
     try {
       const draft = JSON.parse(localStorage.getItem(DRAFT_KEY));
       if (draft && (draft.meta || draft.answers || draft.other)) {
-        setMeta({ ...emptyMeta, ...draft.meta });
+        const hasSavedContent =
+          Object.values(draft.answers || {}).some(v => (Array.isArray(v) ? v.length > 0 : Boolean(String(v || '').trim()))) ||
+          Object.values(draft.other || {}).some(v => Boolean(String(v || '').trim())) ||
+          Boolean((draft.meta && (draft.meta.name || draft.meta.org || draft.meta.contact)));
+        setMeta({ ...makeEmptyMeta(), ...draft.meta });
         setAnswers(draft.answers || {});
         setOther(draft.other || {});
-        setDraftRestored(true);
+        if (hasSavedContent) setDraftRestored(true);
       }
     } catch { /* no usable draft */ }
   }, []);
@@ -65,10 +123,11 @@ export default function BriefForm() {
 
   function discardDraft() {
     try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
-    setMeta(emptyMeta);
+    setMeta(makeEmptyMeta());
     setAnswers({});
     setOther({});
     setDraftRestored(false);
+    setStep(0);
   }
 
   function toggle(q, option) {
@@ -93,19 +152,40 @@ export default function BriefForm() {
   }
 
   function go(next) {
-    setDir(next >= step ? 1 : -1);
-    setStep(next);
+    const bounded = Math.max(0, Math.min(next, totalSteps - 1));
+    setDir(bounded >= step ? 1 : -1);
+    setError('');
+    setStatus(s => (s === 'error' ? 'idle' : s));
+    setStep(bounded);
+  }
+
+  function isQuestionAnswered(q) {
+    const a = answers[q.id];
+    const hasAnswer = Array.isArray(a) ? a.length > 0 : typeof a === 'string' && a.trim() !== '';
+    return hasAnswer || Boolean((other[q.id] || '').trim());
+  }
+
+  function stepLabel(i) {
+    if (i === 0) return 'Your details';
+    if (i === reviewStep) return 'Review & submit';
+    const sec = sections[i - 1];
+    return `${sec.num} · ${sec.title}`;
+  }
+
+  function stepHasContent(i) {
+    if (i === 0) return Boolean(meta.name.trim() || meta.org.trim() || meta.contact.trim());
+    if (i === reviewStep) return false;
+    return sections[i - 1].questions.some(isQuestionAnswered);
   }
 
   /* Keyboard: arrows move between steps, 1-9 and 0 jump to a step. */
   useEffect(() => {
     function onKey(e) {
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-      /* Alt+1-0 jumps to a step from anywhere, even inside a field. */
       if (e.altKey) {
         const m = /^Digit([0-9])$/.exec(e.code);
         if (m) {
-          const target = m[1] === '0' ? totalSteps - 1 : Number(m[1]) - 1;
+          const target = m[1] === '0' ? Math.min(9, totalSteps - 1) : Number(m[1]) - 1;
           if (target < totalSteps) {
             e.preventDefault();
             go(target);
@@ -122,7 +202,7 @@ export default function BriefForm() {
         e.preventDefault();
         go(Math.max(step - 1, 0));
       } else if (/^[0-9]$/.test(e.key)) {
-        const target = e.key === '0' ? totalSteps - 1 : Number(e.key) - 1;
+        const target = e.key === '0' ? Math.min(9, totalSteps - 1) : Number(e.key) - 1;
         if (target < totalSteps) {
           e.preventDefault();
           go(target);
@@ -133,39 +213,33 @@ export default function BriefForm() {
     return () => window.removeEventListener('keydown', onKey);
   }, [step, totalSteps]);
 
+  const payloadAnswers = buildPayloadAnswers(allQuestions, answers, other);
+  const answeredCount = payloadAnswers.length;
+
   async function submit() {
+    if (!payloadAnswers.length) {
+      setStatus('error');
+      setError('Please answer at least one question before submitting your brief.');
+      return;
+    }
+
     setStatus('saving');
     setError('');
 
-    const payloadAnswers = allQuestions.map(q => {
-      let picked = [];
-      const a = answers[q.id];
-      if (Array.isArray(a)) picked = [...a];
-      else if (typeof a === 'string' && a.trim()) picked = [a.trim()];
-
-      if (q.other) {
-        const extra = (other[q.id] || '').trim();
-        if (extra) {
-          const entry = `Other: ${extra}`;
-          const idx = picked.indexOf('Other');
-          if (idx >= 0) picked[idx] = entry;
-          else picked.push(entry);
-        }
-      }
-      return picked.length ? { q: `${q.num} ${q.text}`, a: picked } : null;
-    }).filter(Boolean);
+    const apiAnswers = payloadAnswers.map(({ q, a }) => ({ q, a }));
 
     try {
       const res = await fetch('/api/reports', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ meta, answers: payloadAnswers })
+        body: JSON.stringify({ meta, answers: apiAnswers })
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || 'Could not submit the brief.');
       }
       try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+      setLastSubmitted({ meta: { ...meta }, answers: payloadAnswers });
       setStatus('done');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
@@ -174,13 +248,8 @@ export default function BriefForm() {
     }
   }
 
-  const answeredCount = allQuestions.filter(q => {
-    const a = answers[q.id];
-    const hasAnswer = Array.isArray(a) ? a.length > 0 : typeof a === 'string' && a.trim() !== '';
-    return hasAnswer || Boolean((other[q.id] || '').trim());
-  }).length;
-
-  const section = step === 0 ? null : sections[step - 1];
+  const section = step > 0 && !isReview ? sections[step - 1] : null;
+  const missingContact = !meta.name.trim() && !meta.contact.trim();
 
   if (status === 'done') {
     return (
@@ -191,19 +260,32 @@ export default function BriefForm() {
           Your answers have been sent to the developer. You will hear back with a
           proposal or a follow-up question.
         </p>
-        <button
-          className="btn"
-          type="button"
-          onClick={() => {
-            setMeta(emptyMeta);
-            setAnswers({});
-            setOther({});
-            setStatus('idle');
-            setStep(0);
-          }}
-        >
-          Fill in another brief
-        </button>
+        <div className="done-actions">
+          {lastSubmitted && (
+            <button
+              className="btn btn-ghost"
+              type="button"
+              onClick={() => downloadMarkdown(lastSubmitted.meta, lastSubmitted.answers)}
+            >
+              Download copy (.md)
+            </button>
+          )}
+          <button
+            className="btn"
+            type="button"
+            onClick={() => {
+              setMeta(makeEmptyMeta());
+              setAnswers({});
+              setOther({});
+              setDraftRestored(false);
+              setLastSubmitted(null);
+              setStatus('idle');
+              setStep(0);
+            }}
+          >
+            Fill in another brief
+          </button>
+        </div>
       </div>
     );
   }
@@ -228,35 +310,61 @@ export default function BriefForm() {
       <div className="wizard">
         <div className="wizard-top">
           <div className="wizard-meta">
-            <span className="wizard-section">
-              {step === 0 ? 'Your details' : `${section.num} · ${section.title}`}
-            </span>
-            <span className="wizard-count">Step {step + 1} of {totalSteps}</span>
+            <span className="wizard-section">{stepLabel(step)}</span>
+            <div className="wizard-meta-right">
+              <label className="wizard-jump-label">
+                <span className="sr-only">Jump to step</span>
+                <select
+                  className="wizard-jump"
+                  aria-label="Jump to step"
+                  value={step}
+                  onChange={e => go(Number(e.target.value))}
+                >
+                  {Array.from({ length: totalSteps }, (_, i) => (
+                    <option key={i} value={i}>
+                      {i + 1}. {stepLabel(i)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <span className="wizard-count">Step {step + 1} of {totalSteps}</span>
+            </div>
           </div>
           <div
             className="wizard-progress"
-            role="progressbar"
-            aria-label="Form progress"
-            aria-valuemin={1}
-            aria-valuemax={totalSteps}
-            aria-valuenow={step + 1}
+            role="navigation"
+            aria-label="Form steps"
             style={{ gridTemplateColumns: `repeat(${totalSteps}, 1fr)` }}
           >
-            {Array.from({ length: totalSteps }, (_, i) => (
-              <span
-                key={i}
-                className={'wizard-tick' + (i < step ? ' is-done' : '') + (i === step ? ' is-current' : '')}
-              />
-            ))}
+            {Array.from({ length: totalSteps }, (_, i) => {
+              const label = `Step ${i + 1}: ${stepLabel(i)}`;
+              const hasContent = stepHasContent(i);
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  title={label}
+                  aria-label={label}
+                  aria-current={i === step ? 'step' : undefined}
+                  onClick={() => go(i)}
+                  className={
+                    'wizard-tick' +
+                    (i < step ? ' is-done' : '') +
+                    (i === step ? ' is-current' : '') +
+                    (hasContent ? ' is-answered' : '')
+                  }
+                />
+              );
+            })}
           </div>
           <p className="wizard-hint">
-            <kbd>←</kbd><kbd>→</kbd> move between steps · <kbd>Alt</kbd> + <kbd>1-9</kbd> / <kbd>0</kbd> jump to a step
+            <kbd>←</kbd><kbd>→</kbd> move between steps · click any bar above or use the menu to jump
           </p>
         </div>
 
         {draftRestored && (
           <p className="draft-hint">
-            Draft restored from your last visit.
+            <span>Draft restored from your last visit. Changes save automatically in this browser.</span>
             <button type="button" className="link-btn" onClick={discardDraft}>Start fresh</button>
           </p>
         )}
@@ -265,7 +373,7 @@ export default function BriefForm() {
           {step === 0 ? (
             <>
               <h2 className="wizard-title">Your details</h2>
-              <p className="wizard-sub">Optional, but it helps me reply to you.</p>
+              <p className="wizard-sub">Optional, but adding a name and email or phone helps me reply with a proposal.</p>
               <div className="meta">
                 <label>Your name<input type="text" placeholder="e.g. Joe" value={meta.name} onChange={e => setMeta({ ...meta, name: e.target.value })} /></label>
                 <label>Date<input type="date" value={meta.date} onChange={e => setMeta({ ...meta, date: e.target.value })} /></label>
@@ -273,6 +381,81 @@ export default function BriefForm() {
                 <label>Email / phone<input type="text" placeholder="e.g. joe@example.com" value={meta.contact} onChange={e => setMeta({ ...meta, contact: e.target.value })} /></label>
               </div>
             </>
+          ) : isReview ? (
+            <div className="review-panel">
+              <div className="review-head">
+                <div>
+                  <h2 className="wizard-title">Review & submit</h2>
+                  <p className="wizard-sub">
+                    Check your answers below before sending. You have answered {answeredCount} of {allQuestions.length} questions.
+                  </p>
+                </div>
+                <div className="review-tools">
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => downloadMarkdown(meta, payloadAnswers)}
+                    disabled={!payloadAnswers.length}
+                  >
+                    Download (.md)
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => window.print()}
+                  >
+                    Print / PDF
+                  </button>
+                </div>
+              </div>
+
+              {missingContact && (
+                <div className="review-notice" role="status">
+                  <span>No name or contact email/phone was entered yet. Add one if you would like a reply.</span>
+                  <button type="button" className="link-btn" onClick={() => go(0)}>Add contact details</button>
+                </div>
+              )}
+
+              <div className="review-card">
+                <div className="review-card-head">
+                  <p className="review-card-title">Your details</p>
+                  <button type="button" className="link-btn" onClick={() => go(0)}>Edit</button>
+                </div>
+                <div className="review-meta-grid">
+                  <p><span>Name</span>{meta.name.trim() || 'Not provided'}</p>
+                  <p><span>Date</span>{meta.date || 'Not provided'}</p>
+                  <p><span>Organization</span>{meta.org.trim() || 'Not provided'}</p>
+                  <p><span>Email / phone</span>{meta.contact.trim() || 'Not provided'}</p>
+                </div>
+              </div>
+
+              {sections.map((sec, si) => {
+                const secAnswers = buildPayloadAnswers(sec.questions, answers, other);
+                return (
+                  <div className="review-card" key={sec.num + si}>
+                    <div className="review-card-head">
+                      <div>
+                        <p className="review-card-title">{sec.num} · {sec.title}</p>
+                        <p className="review-card-sub">{secAnswers.length} of {sec.questions.length} answered</p>
+                      </div>
+                      <button type="button" className="link-btn" onClick={() => go(si + 1)}>Edit</button>
+                    </div>
+                    {secAnswers.length === 0 ? (
+                      <p className="review-empty">No questions answered in this section.</p>
+                    ) : (
+                      <ul className="review-answers">
+                        {secAnswers.map(item => (
+                          <li key={item.id}>
+                            <p className="review-q">{item.q}</p>
+                            <p className="review-a">{item.a.join(' · ')}</p>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           ) : (
             <>
               <h2 className="wizard-title">
@@ -348,8 +531,10 @@ export default function BriefForm() {
             <button type="button" className="btn btn-ghost" onClick={() => go(step - 1)}>Back</button>
           ) : <span className="wizard-nav-spacer" />}
           <span className="wizard-progress-text">{answeredCount} of {allQuestions.length} answered</span>
-          {step < totalSteps - 1 ? (
-            <button type="button" className="btn" onClick={() => go(step + 1)}>Next</button>
+          {!isReview ? (
+            <button type="button" className="btn" onClick={() => go(step + 1)}>
+              {step === reviewStep - 1 ? 'Review brief' : 'Next'}
+            </button>
           ) : (
             <button type="button" className="btn" onClick={submit} disabled={status === 'saving'}>
               {status === 'saving' ? 'Sending...' : 'Submit your brief'}

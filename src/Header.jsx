@@ -8,7 +8,7 @@ function preferredTheme() {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
-export function Masthead({ admin = false }) {
+export function Masthead({ admin = false, questionCount = 42, stepCount = 11 }) {
   const [theme, setTheme] = useState(preferredTheme);
   const btnRef = useRef(null);
 
@@ -76,8 +76,8 @@ export function Masthead({ admin = false }) {
           </>
         ) : (
           <>
-            <li>42 questions</li>
-            <li>10 steps</li>
+            <li>{questionCount} {questionCount === 1 ? 'question' : 'questions'}</li>
+            <li>{stepCount} steps</li>
             <li>No technical knowledge required</li>
           </>
         )}

@@ -14,6 +14,8 @@ services:
         generateValue: true
       - key: DATABASE_URL
         sync: false
+      - key: MONGODB_URI
+        sync: false
       - key: DATABASE_SSL
         value: false
       - key: RETENTION_DAYS
