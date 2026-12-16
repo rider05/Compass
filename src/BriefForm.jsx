@@ -275,17 +275,15 @@ export default function BriefForm() {
         <div className="wizard-nav">
           {step > 0 ? (
             <button type="button" className="btn btn-ghost" onClick={() => go(step - 1)}>Back</button>
-          ) : <span />}
-          <div className="wizard-nav-right">
-            <span className="wizard-progress-text">{answeredCount} of {allQuestions.length} answered</span>
-            {step < totalSteps - 1 ? (
-              <button type="button" className="btn" onClick={() => go(step + 1)}>Next</button>
-            ) : (
-              <button type="button" className="btn" onClick={submit} disabled={status === 'saving'}>
-                {status === 'saving' ? 'Sending...' : 'Submit your brief'}
-              </button>
-            )}
-          </div>
+          ) : <span className="wizard-nav-spacer" />}
+          <span className="wizard-progress-text">{answeredCount} of {allQuestions.length} answered</span>
+          {step < totalSteps - 1 ? (
+            <button type="button" className="btn" onClick={() => go(step + 1)}>Next</button>
+          ) : (
+            <button type="button" className="btn" onClick={submit} disabled={status === 'saving'}>
+              {status === 'saving' ? 'Sending...' : 'Submit your brief'}
+            </button>
+          )}
         </div>
 
         {status === 'error' && <p className="form-error" role="alert">{error}</p>}
