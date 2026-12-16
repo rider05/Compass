@@ -252,10 +252,10 @@ export default function BriefForm() {
               <h2 className="wizard-title">Your details</h2>
               <p className="wizard-sub">Optional, but it helps me reply to you.</p>
               <div className="meta">
-                <label>Your name<input type="text" placeholder="e.g. Priya Sharma" value={meta.name} onChange={e => setMeta({ ...meta, name: e.target.value })} /></label>
+                <label>Your name<input type="text" placeholder="e.g. Joe" value={meta.name} onChange={e => setMeta({ ...meta, name: e.target.value })} /></label>
                 <label>Date<input type="date" value={meta.date} onChange={e => setMeta({ ...meta, date: e.target.value })} /></label>
-                <label>Business / organization<input type="text" placeholder="e.g. Northwind Traders" value={meta.org} onChange={e => setMeta({ ...meta, org: e.target.value })} /></label>
-                <label>Email / phone<input type="text" placeholder="e.g. priya@example.com" value={meta.contact} onChange={e => setMeta({ ...meta, contact: e.target.value })} /></label>
+                <label>Business / organization<input type="text" placeholder="e.g. Smith" value={meta.org} onChange={e => setMeta({ ...meta, org: e.target.value })} /></label>
+                <label>Email / phone<input type="text" placeholder="e.g. joe@example.com" value={meta.contact} onChange={e => setMeta({ ...meta, contact: e.target.value })} /></label>
               </div>
             </>
           ) : (
