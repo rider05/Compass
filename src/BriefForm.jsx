@@ -85,7 +85,19 @@ export default function BriefForm() {
   /* Keyboard: arrows move between steps, 1-9 and 0 jump to a step. */
   useEffect(() => {
     function onKey(e) {
-      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      /* Alt+1-0 jumps to a step from anywhere, even inside a field. */
+      if (e.altKey) {
+        const m = /^Digit([0-9])$/.exec(e.code);
+        if (m) {
+          const target = m[1] === '0' ? totalSteps - 1 : Number(m[1]) - 1;
+          if (target < totalSteps) {
+            e.preventDefault();
+            go(target);
+          }
+        }
+        return;
+      }
       const t = e.target;
       if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return;
       if (e.key === 'ArrowRight') {
@@ -223,7 +235,7 @@ export default function BriefForm() {
             ))}
           </div>
           <p className="wizard-hint">
-            <kbd>←</kbd><kbd>→</kbd> move between steps · <kbd>1-9</kbd><kbd>0</kbd> jump to a step
+            <kbd>←</kbd><kbd>→</kbd> move between steps · <kbd>Alt</kbd> + <kbd>1-9</kbd> / <kbd>0</kbd> jump to a step
           </p>
         </div>
 
