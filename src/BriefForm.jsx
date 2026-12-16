@@ -252,10 +252,10 @@ export default function BriefForm() {
               <h2 className="wizard-title">Your details</h2>
               <p className="wizard-sub">Optional, but it helps me reply to you.</p>
               <div className="meta">
-                <label>Your name<input type="text" value={meta.name} onChange={e => setMeta({ ...meta, name: e.target.value })} /></label>
+                <label>Your name<input type="text" placeholder="e.g. Priya Sharma" value={meta.name} onChange={e => setMeta({ ...meta, name: e.target.value })} /></label>
                 <label>Date<input type="date" value={meta.date} onChange={e => setMeta({ ...meta, date: e.target.value })} /></label>
-                <label>Business / organization<input type="text" value={meta.org} onChange={e => setMeta({ ...meta, org: e.target.value })} /></label>
-                <label>Email / phone<input type="text" value={meta.contact} onChange={e => setMeta({ ...meta, contact: e.target.value })} /></label>
+                <label>Business / organization<input type="text" placeholder="e.g. Northwind Traders" value={meta.org} onChange={e => setMeta({ ...meta, org: e.target.value })} /></label>
+                <label>Email / phone<input type="text" placeholder="e.g. priya@example.com" value={meta.contact} onChange={e => setMeta({ ...meta, contact: e.target.value })} /></label>
               </div>
             </>
           ) : (
@@ -273,6 +273,7 @@ export default function BriefForm() {
                   {q.type === 'long' && (
                     <textarea
                       rows={q.rows || 2}
+                      placeholder={q.placeholder}
                       value={answers[q.id] || ''}
                       onChange={e => setText(q.id, e.target.value)}
                     />
@@ -282,6 +283,7 @@ export default function BriefForm() {
                     <input
                       className="line"
                       type="text"
+                      placeholder={q.placeholder}
                       value={answers[q.id] || ''}
                       onChange={e => setText(q.id, e.target.value)}
                     />
@@ -312,6 +314,7 @@ export default function BriefForm() {
                           <input
                             className="other"
                             type="text"
+                            placeholder="your answer"
                             value={other[q.id] || ''}
                             onChange={e => setOtherText(q.id, e.target.value)}
                           />

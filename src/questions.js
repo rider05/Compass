@@ -19,14 +19,14 @@ export const sections = [
           'Redesign of an existing product'
         ]
       },
-      { id: 'q2', num: '02', type: 'long', rows: 3, text: 'Briefly describe your idea. What do you want the product to do?' },
+      { id: 'q2', num: '02', type: 'long', rows: 3, text: 'Briefly describe your idea. What do you want the product to do?', placeholder: 'e.g. a booking site where customers pick a service and pay online' },
       {
         id: 'q3', num: '03', type: 'single',
         text: 'Is this a new project or an improvement to something that already exists?',
         options: ['New project', 'Redesign / rebuild', 'Add features to an existing product', 'Not sure']
       },
-      { id: 'q4', num: '04', type: 'long', text: 'If something already exists, share its website link, app name or reference materials.' },
-      { id: 'q5', num: '05', type: 'long', text: 'Why are you starting this project now? What situation or need led to it?' },
+      { id: 'q4', num: '04', type: 'long', text: 'If something already exists, share its website link, app name or reference materials.', placeholder: 'Website link, app name, or the files you can share' },
+      { id: 'q5', num: '05', type: 'long', text: 'Why are you starting this project now? What situation or need led to it?', placeholder: 'e.g. bookings come by phone and we keep losing them' },
       { id: 'q6', num: '06', type: 'long', text: 'Name three things you do NOT expect from this project. (This sets the boundary as much as the wishlist does.)' }
     ]
   },
@@ -48,8 +48,8 @@ export const sections = [
           'A specific community or group'
         ]
       },
-      { id: 'q8', num: '08', type: 'long', text: 'What is the main problem these users face today - and what do they use instead?' },
-      { id: 'q9', num: '09', type: 'long', text: 'What should users be able to accomplish using your product?' },
+      { id: 'q8', num: '08', type: 'long', text: 'What is the main problem these users face today - and what do they use instead?', placeholder: 'e.g. customers cannot see availability, so they call and double bookings happen' },
+      { id: 'q9', num: '09', type: 'long', text: 'What should users be able to accomplish using your product?', placeholder: 'e.g. customers book, staff manage the schedule, an admin runs reports' },
       {
         id: 'q10', num: '10', type: 'single',
         text: 'Will different types of users need different access or permissions?',
@@ -86,9 +86,9 @@ export const sections = [
           'Content management'
         ]
       },
-      { id: 'q14', num: '14', type: 'long', text: 'Describe the most important task a user should be able to complete. (Example: sign up, book a service, place an order.)' },
+      { id: 'q14', num: '14', type: 'long', text: 'Describe the most important task a user should be able to complete. (Example: sign up, book a service, place an order.)', placeholder: 'e.g. book a slot in under a minute' },
       { id: 'q15', num: '15', type: 'long', text: 'Which features are essential for the first version? For each one: if it were not in v1, would you work around it, delay the launch, or cancel?' },
-      { id: 'q16', num: '16', type: 'long', text: 'Which features can wait until after the first version is launched?' },
+      { id: 'q16', num: '16', type: 'long', text: 'Which features can wait until after the first version is launched?', placeholder: 'e.g. loyalty points, a mobile app' },
       {
         id: 'q17', num: '17', type: 'single',
         text: 'Do you need an admin or management area to control users, content, orders or data?',
@@ -119,8 +119,8 @@ export const sections = [
         text: 'Do you have a logo, brand colors, fonts or design guidelines?',
         options: ['Yes - available to share', 'Some of these', 'No - need help creating them']
       },
-      { id: 'q20', num: '20', type: 'long', text: 'Share links or names of websites/apps whose design or features you like. What do you like about them?' },
-      { id: 'q21', num: '21', type: 'long', text: 'Do you have any specific design requirements or things you do not want?' }
+      { id: 'q20', num: '20', type: 'long', text: 'Share links or names of websites/apps whose design or features you like. What do you like about them?', placeholder: 'e.g. airbnb.com - the booking flow feels effortless' },
+      { id: 'q21', num: '21', type: 'long', text: 'Do you have any specific design requirements or things you do not want?', placeholder: 'e.g. calm and minimal, no dark patterns, brand colors must stay' }
     ]
   },
   {
@@ -138,8 +138,8 @@ export const sections = [
         text: 'Should the product work well on different screen sizes (responsive design)?',
         options: ['Yes', 'No', 'Not sure']
       },
-      { id: 'q24', num: '24', type: 'text', text: 'Which languages should the product support?' },
-      { id: 'q25', num: '25', type: 'long', text: 'Should users be able to access it from anywhere, or only within a specific organization/location?' }
+      { id: 'q24', num: '24', type: 'text', text: 'Which languages should the product support?', placeholder: 'e.g. English, Hindi' },
+      { id: 'q25', num: '25', type: 'long', text: 'Should users be able to access it from anywhere, or only within a specific organization/location?', placeholder: 'e.g. anywhere on the web, but only staff inside the office network can see reports' }
     ]
   },
   {
@@ -152,7 +152,7 @@ export const sections = [
         text: 'Who will provide the text, images, product details and other content?',
         options: ['Client will provide', 'Developer to create / arrange', 'Shared responsibility', 'Not sure']
       },
-      { id: 'q27', num: '27', type: 'long', text: 'Will the product need to store or manage information? If yes, what kind?' },
+      { id: 'q27', num: '27', type: 'long', text: 'Will the product need to store or manage information? If yes, what kind?', placeholder: 'e.g. customers, bookings, payments' },
       {
         id: 'q28', num: '28', type: 'multi', other: true,
         text: 'Does it need to connect with any existing services or tools?',
@@ -173,7 +173,7 @@ export const sections = [
         text: 'Do you already have a domain name, hosting/server account or app-store account?',
         options: ['Yes - ready', 'Some are available', 'No - need guidance', 'Not sure']
       },
-      { id: 'q30', num: '30', type: 'long', text: 'Are there any privacy, security or access requirements we should know about?' }
+      { id: 'q30', num: '30', type: 'long', text: 'Are there any privacy, security or access requirements we should know about?', placeholder: 'e.g. GDPR, role-based access, data must stay in India' }
     ]
   },
   {
@@ -186,7 +186,7 @@ export const sections = [
         text: 'When would you ideally like the project to be completed?',
         options: ['As soon as possible', 'Within 2-4 weeks', 'Within 1-3 months', 'More than 3 months', 'Flexible / no fixed deadline']
       },
-      { id: 'q32', num: '32', type: 'long', text: 'Is there a fixed launch date or an important event connected to this project?' },
+      { id: 'q32', num: '32', type: 'long', text: 'Is there a fixed launch date or an important event connected to this project?', placeholder: 'e.g. we must launch before the festive season' },
       {
         id: 'q33', num: '33', type: 'single',
         text: 'Do you have an estimated budget range for this project?',
@@ -227,7 +227,7 @@ export const sections = [
         text: 'Who will manage the product after launch?',
         options: ['Client / own team', 'Developer / freelancer', 'Shared responsibility', 'Not decided']
       },
-      { id: 'q38', num: '38', type: 'long', text: 'Six months after launch, which number should have moved for this to be a success - and how will you check it?' }
+      { id: 'q38', num: '38', type: 'long', text: 'Six months after launch, which number should have moved for this to be a success - and how will you check it?', placeholder: 'e.g. bookings per week should double - measured from the admin dashboard' }
     ]
   },
   {
@@ -235,10 +235,10 @@ export const sections = [
     title: 'Final Notes',
     sub: 'Anything else, and sign-off.',
     questions: [
-      { id: 'q39', num: '39', type: 'long', text: 'What are you most worried about going wrong?' },
-      { id: 'q40', num: '40', type: 'long', text: 'What have we not asked that we should?' },
-      { id: 'q41', num: '41', type: 'long', text: 'What is the single most important thing this product must achieve?' },
-      { id: 'q42', num: '42', type: 'long', text: 'Is there anything else I should know before preparing the proposal or estimate?' }
+      { id: 'q39', num: '39', type: 'long', text: 'What are you most worried about going wrong?', placeholder: 'e.g. budget overrun, unclear scope, nobody using it' },
+      { id: 'q40', num: '40', type: 'long', text: 'What have we not asked that we should?', placeholder: 'Anything you expected us to ask?' },
+      { id: 'q41', num: '41', type: 'long', text: 'What is the single most important thing this product must achieve?', placeholder: 'e.g. fewer phone calls and no more double bookings' },
+      { id: 'q42', num: '42', type: 'long', text: 'Is there anything else I should know before preparing the proposal or estimate?', placeholder: 'Anything that helps me estimate better' }
     ]
   }
 ];

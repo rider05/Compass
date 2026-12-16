@@ -361,6 +361,12 @@ body {
 
 .meta input:hover, .line:hover, textarea:hover, .login-form input:hover { border-color: var(--line-strong); }
 
+.meta input::placeholder, .line::placeholder, textarea::placeholder,
+.other::placeholder, .login-form input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
 .other { flex: none; width: 90px; padding: 2px 9px; border-radius: 999px; transition: width .3s var(--ease-out), border-color .15s; }
 .other:focus { width: 190px; }
 
