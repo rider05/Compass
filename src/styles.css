@@ -91,7 +91,7 @@ body {
   margin: 0;
   background: var(--page);
   color: var(--ink);
-  font: 16px/1.6 var(--sans);
+  font: 15px/1.6 var(--sans);
   -webkit-text-size-adjust: 100%;
 }
 
@@ -175,7 +175,7 @@ body {
   gap: .2em;
   margin: 22px 0 12px;
   font-family: var(--display);
-  font-size: clamp(34px, 8vw, 48px);
+  font-size: clamp(28px, 5.5vw, 36px);
   font-weight: 600;
   letter-spacing: -.03em;
   line-height: 1.02;
@@ -189,8 +189,7 @@ body {
 .lede {
   margin: 0;
   max-width: 62ch;
-  font-size: clamp(20px, 4vw, 24px);
-  font-weight: 600;
+  font-size: 15px;
   color: var(--header-muted);
   text-wrap: pretty;
 }
@@ -296,7 +295,7 @@ body {
   padding: 16px 18px;
   background: var(--soft);
   border-radius: 10px;
-  font-size: 16px;
+  font-size: 14px;
   max-width: 72ch;
 }
 
@@ -353,7 +352,7 @@ body {
   border: 1px solid var(--line);
   border-radius: 8px;
   color: var(--ink);
-  font: 16px/1.45 var(--sans);
+  font: 15px/1.45 var(--sans);
   padding: 9px 11px;
   background: var(--field);
   transition: border-color .15s, box-shadow .15s;
@@ -410,9 +409,10 @@ section { margin-top: 52px; scroll-margin-top: 72px; }
 
 .sec-title {
   margin: 0;
-  font-size: clamp(26px, 5vw, 32px);
+  font-size: clamp(20px, 3.2vw, 26px);
   font-weight: 600;
   letter-spacing: -.02em;
+  line-height: 1.25;
   color: var(--ink);
   text-wrap: balance;
 }
@@ -424,7 +424,7 @@ section { margin-top: 52px; scroll-margin-top: 72px; }
 
 .q-title {
   margin: 0 0 12px;
-  font-size: 16px;
+  font-size: 15px;
   max-width: 72ch;
   text-wrap: pretty;
 }
@@ -452,7 +452,7 @@ section { margin-top: 52px; scroll-margin-top: 72px; }
   padding: 7px 13px;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 14px;
   cursor: pointer;
   transition:
     border-color .3s var(--ease-out),
@@ -561,7 +561,7 @@ section { margin-top: 52px; scroll-margin-top: 72px; }
   align-items: baseline;
   gap: 10px;
   margin: 0 0 6px;
-  font-size: clamp(20px, 3vw, 24px);
+  font-size: clamp(17px, 2.4vw, 20px);
   font-weight: 600;
   letter-spacing: -.02em;
   line-height: 1.15;
@@ -575,7 +575,7 @@ section { margin-top: 52px; scroll-margin-top: 72px; }
   font-variant-numeric: tabular-nums;
 }
 
-.wizard-sub { margin: 0 0 26px; color: var(--muted); font-size: 16px; max-width: 60ch; }
+.wizard-sub { margin: 0 0 26px; color: var(--muted); font-size: 14px; max-width: 60ch; }
 
 .wizard-step { min-height: 360px; }
 
@@ -629,9 +629,9 @@ section { margin-top: 52px; scroll-margin-top: 72px; }
   border-radius: 12px;
 }
 
-.submit-hint { margin: 0; font-size: 16px; color: var(--muted); flex: 1 1 200px; }
+.submit-hint { margin: 0; font-size: 13px; color: var(--muted); flex: 1 1 200px; }
 
-.form-error { margin: 0; flex-basis: 100%; color: var(--danger); font-size: 16px; }
+.form-error { margin: 0; flex-basis: 100%; color: var(--danger); font-size: 13px; }
 
 /* ---------- Buttons ---------- */
 
@@ -683,7 +683,7 @@ section { margin-top: 52px; scroll-margin-top: 72px; }
   color: var(--accent-ink);
 }
 
-.done-title { margin: 0 0 8px; font-size: 24px; font-weight: 600; letter-spacing: -.02em; }
+.done-title { margin: 0 0 8px; font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
 .done-text { margin: 0 auto 20px; color: var(--muted); max-width: 38ch; }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -758,15 +758,15 @@ section { margin-top: 52px; scroll-margin-top: 72px; }
 .password-toggle:hover { text-decoration: underline; }
 .password-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-.login-title { margin: 0 0 6px; font-size: 24px; font-weight: 600; letter-spacing: -.02em; }
-.login-hint { margin: 0 0 20px; font-size: 16px; color: var(--muted); }
+.login-title { margin: 0 0 6px; font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
+.login-hint { margin: 0 0 20px; font-size: 13px; color: var(--muted); }
 
 .login-form { display: grid; gap: 16px; max-width: 360px; }
 .login-form label { display: block; font: 400 12px/1.4 var(--sans); color: var(--muted); }
 .login-form input { display: block; width: 100%; margin-top: 6px; }
 .login-form .btn { justify-self: start; }
 
-.admin-empty { color: var(--muted); font-size: 16px; padding: 20px 0 8px; }
+.admin-empty { color: var(--muted); font-size: 13px; padding: 20px 0 8px; }
 
 .report-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 
@@ -785,7 +785,7 @@ section { margin-top: 52px; scroll-margin-top: 72px; }
 
 .report:hover { border-color: var(--line-strong); }
 
-.report-name { margin: 0; font-weight: 600; font-size: 20px; }
+.report-name { margin: 0; font-weight: 600; font-size: 17px; }
 .report-sub { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
 .report-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .report-actions .btn { padding: 8px 13px; font-size: 14px; }
@@ -871,7 +871,7 @@ section { margin-top: 52px; scroll-margin-top: 72px; }
   padding-top: 14px;
 }
 
-.setting-title { margin: 0; font-weight: 600; font-size: 20px; }
+.setting-title { margin: 0; font-weight: 600; font-size: 17px; }
 .setting-sub { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
 
 .report-detail {
@@ -942,7 +942,7 @@ section { margin-top: 52px; scroll-margin-top: 72px; }
   margin-bottom: 14px;
 }
 
-.report-meta p { margin: 0; font-size: 16px; }
+.report-meta p { margin: 0; font-size: 14px; }
 
 .report-meta span {
   display: block;
@@ -952,14 +952,14 @@ section { margin-top: 52px; scroll-margin-top: 72px; }
 }
 
 .report-answers { margin: 0; padding-left: 18px; display: grid; gap: 12px; }
-.report-answers > li { font-size: 16px; }
+.report-answers > li { font-size: 15px; }
 .report-q { margin: 0 0 4px; }
 .report-answers ul { margin: 0; padding-left: 18px; color: var(--muted); }
 
 .btn-danger { color: var(--danger); }
 .btn-danger:hover { border-color: var(--danger); }
 
-.draft-hint { margin: 12px 0 0; font-size: 16px; color: var(--muted); }
+.draft-hint { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
 
 .link-btn {
   border: 0;
@@ -1071,7 +1071,7 @@ html:active-view-transition-type(theme)::view-transition-new(root) { animation: 
 
   /* Wizard on small screens */
   .wizard-meta { flex-wrap: wrap; }
-  .wizard-title { font-size: 24px; }
+  .wizard-title { font-size: 18px; }
   .wizard-step { min-height: 0; }
   .wizard-nav { gap: 10px; }
   .wizard-progress-text {
