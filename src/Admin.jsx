@@ -4,7 +4,12 @@ export default function Admin() {
   const [me, setMe] = useState(null);
   const [reports, setReports] = useState([]);
   const [query, setQuery] = useState('');
+  const [sort, setSort] = useState('newest');
+  const [range, setRange] = useState('all');
   const [selected, setSelected] = useState(null);
+  const [detailView, setDetailView] = useState('formatted');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [autoRefresh, setAutoRefresh] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -24,6 +29,12 @@ export default function Admin() {
       if (data.authed) loadReports();
     })();
   }, []);
+
+  useEffect(() => {
+    if (!autoRefresh || !me || !me.authed) return;
+    const timer = setInterval(loadReports, 30000);
+    return () => clearInterval(timer);
+  }, [autoRefresh, me]);
 
   async function login(e) {
     e.preventDefault();
@@ -56,13 +67,24 @@ export default function Admin() {
 
   async function openReport(id) {
     const res = await fetch(`/api/reports/${id}`);
-    if (res.ok) setSelected(await res.json());
+    if (res.ok) {
+      setSelected(await res.json());
+      setDetailView('formatted');
+    }
   }
 
   async function removeReport(id) {
     if (!window.confirm('Delete this brief? This cannot be undone.')) return;
     await fetch(`/api/reports/${id}`, { method: 'DELETE' });
     if (selected && selected.id === id) setSelected(null);
+    loadReports();
+  }
+
+  async function removeAll() {
+    const typed = window.prompt('This permanently deletes every report. Type DELETE to confirm.');
+    if (typed !== 'DELETE') return;
+    await fetch('/api/reports', { method: 'DELETE' });
+    setSelected(null);
     loadReports();
   }
 
@@ -139,9 +161,17 @@ export default function Admin() {
   }
 
   const needle = query.trim().toLowerCase();
-  const visible = reports.filter(r =>
-    `${r.meta.name} ${r.meta.org}`.toLowerCase().includes(needle)
-  );
+  const cutoff = range === 'all' ? 0 : Date.now() - Number(range) * 24 * 60 * 60 * 1000;
+  const visible = reports
+    .filter(r => `${r.meta.name} ${r.meta.org}`.toLowerCase().includes(needle))
+    .filter(r => cutoff === 0 || new Date(r.submittedAt).getTime() >= cutoff)
+    .sort((a, b) => {
+      if (sort === 'oldest') return new Date(a.submittedAt) - new Date(b.submittedAt);
+      if (sort === 'name') return (a.meta.name || '').localeCompare(b.meta.name || '');
+      return new Date(b.submittedAt) - new Date(a.submittedAt);
+    });
+  const weekCount = reports.filter(r => new Date(r.submittedAt).getTime() >= Date.now() - 7 * 864e5).length;
+  const totalAnswers = reports.reduce((n, r) => n + r.count, 0);
 
   return (
     <div className="admin">
@@ -151,16 +181,59 @@ export default function Admin() {
           <h2 className="login-title">Submitted briefs</h2>
         </div>
         <div className="admin-head-actions">
+          <button className="btn btn-ghost" type="button" onClick={() => setSettingsOpen(v => !v)}>
+            {settingsOpen ? 'Hide settings' : 'Settings'}
+          </button>
           <a className="btn btn-ghost" href="/api/reports/export">Export all (.json)</a>
           <button className="btn btn-ghost" type="button" onClick={logout}>Sign out</button>
         </div>
       </div>
+
+      <p className="admin-stats">
+        {reports.length} briefs · {weekCount} in the last 7 days · {totalAnswers} answers collected
+      </p>
+
+      {settingsOpen && (
+        <div className="admin-settings">
+          <label className="setting">
+            <input type="checkbox" checked={autoRefresh} onChange={e => setAutoRefresh(e.target.checked)} />
+            Auto-refresh the list every 30 seconds
+          </label>
+          <div className="setting-danger">
+            <div>
+              <p className="setting-title">Delete all reports</p>
+              <p className="setting-sub">Permanently removes every submitted brief.</p>
+            </div>
+            <button className="btn btn-ghost btn-danger" type="button" onClick={removeAll}>Delete all</button>
+          </div>
+        </div>
+      )}
 
       <div className="admin-toolbar">
         <label className="admin-search-label">
           Search reports
           <input className="line" type="search" value={query} onChange={e => setQuery(e.target.value)} />
         </label>
+        <label className="admin-select-label">
+          Sort
+          <select className="line" value={sort} onChange={e => setSort(e.target.value)}>
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="name">Name A-Z</option>
+          </select>
+        </label>
+        <div className="admin-range" role="group" aria-label="Filter by date">
+          {[['all', 'All'], ['7', '7 days'], ['30', '30 days']].map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              className={'range-btn' + (range === value ? ' is-on' : '')}
+              onClick={() => setRange(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {selected && (
@@ -173,7 +246,25 @@ export default function Admin() {
                 {new Date(selected.submittedAt).toLocaleString()}
               </p>
             </div>
-            <button className="btn btn-ghost" type="button" onClick={() => setSelected(null)}>Close</button>
+            <div className="report-detail-actions">
+              <div className="report-view-toggle" role="group" aria-label="Detail format">
+                <button
+                  type="button"
+                  className={'view-btn' + (detailView === 'formatted' ? ' is-on' : '')}
+                  onClick={() => setDetailView('formatted')}
+                >
+                  Formatted
+                </button>
+                <button
+                  type="button"
+                  className={'view-btn' + (detailView === 'json' ? ' is-on' : '')}
+                  onClick={() => setDetailView('json')}
+                >
+                  JSON
+                </button>
+              </div>
+              <button className="btn btn-ghost" type="button" onClick={() => setSelected(null)}>Close</button>
+            </div>
           </div>
 
           {(selected.meta.contact || selected.meta.date) && (
@@ -183,23 +274,27 @@ export default function Admin() {
             </div>
           )}
 
-          <ol className="report-answers">
-            {selected.answers.map((a, i) => (
-              <li key={i}>
-                <p className="report-q">{a.q}</p>
-                <ul>
-                  {a.a.map((v, j) => <li key={j}>{v}</li>)}
-                </ul>
-              </li>
-            ))}
-          </ol>
+          {detailView === 'json' ? (
+            <pre className="report-json">{JSON.stringify(selected, null, 2)}</pre>
+          ) : (
+            <ol className="report-answers">
+              {selected.answers.map((a, i) => (
+                <li key={i}>
+                  <p className="report-q">{a.q}</p>
+                  <ul>
+                    {a.a.map((v, j) => <li key={j}>{v}</li>)}
+                  </ul>
+                </li>
+              ))}
+            </ol>
+          )}
         </div>
       )}
 
       {reports.length === 0 ? (
         <p className="admin-empty">No briefs yet. They appear here as clients submit the form.</p>
       ) : visible.length === 0 ? (
-        <p className="admin-empty">No reports match your search.</p>
+        <p className="admin-empty">No reports match your filters.</p>
       ) : (
         <ul className="report-list">
           {visible.map(r => (

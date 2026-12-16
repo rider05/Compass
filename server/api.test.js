@@ -130,3 +130,14 @@ test('developer can delete a report', async () => {
   const list = await (await authed(BASE + '/api/reports')).json();
   assert.equal(list.length, 0);
 });
+
+test('developer can delete all reports', async () => {
+  for (const name of ['A', 'B']) {
+    const res = await fetch(BASE + '/api/reports', json({ meta: { name }, answers: [{ q: 'Q', a: ['x'] }] }));
+    assert.equal(res.status, 201);
+  }
+  const res = await authed(BASE + '/api/reports', { method: 'DELETE' });
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).removed, 2);
+  assert.equal((await (await authed(BASE + '/api/reports')).json()).length, 0);
+});

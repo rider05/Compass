@@ -195,6 +195,16 @@ async function pruneReports() {
   saveReports(loadReports().filter(r => new Date(r.submittedAt).getTime() >= cutoff));
 }
 
+async function deleteAllReports() {
+  if (pool) {
+    const result = await pool.query('delete from reports');
+    return result.rowCount;
+  }
+  const count = loadReports().length;
+  saveReports([]);
+  return count;
+}
+
 /* Create the reports table on boot when a database is configured.
    Safe to run repeatedly - the schema is idempotent. */
 async function ensureSchema() {
@@ -444,6 +454,15 @@ app.get('/api/reports/:id', requireAuth, async (req, res) => {
   } catch (err) {
     console.error('[compass] could not load report:', err.message);
     res.status(500).json({ error: 'Could not load the report.' });
+  }
+});
+
+app.delete('/api/reports', requireAuth, async (req, res) => {
+  try {
+    res.json({ removed: await deleteAllReports() });
+  } catch (err) {
+    console.error('[compass] could not delete reports:', err.message);
+    res.status(500).json({ error: 'Could not delete the reports.' });
   }
 });
 
