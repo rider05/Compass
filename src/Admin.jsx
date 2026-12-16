@@ -3,12 +3,12 @@ import { useEffect, useState } from 'react';
 export default function Admin() {
   const [me, setMe] = useState(null);
   const [reports, setReports] = useState([]);
+  const [screen, setScreen] = useState('list'); // list | detail | settings
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('newest');
   const [range, setRange] = useState('all');
   const [selected, setSelected] = useState(null);
   const [detailView, setDetailView] = useState('formatted');
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -63,6 +63,7 @@ export default function Admin() {
     setMe({ authed: false, user: null });
     setReports([]);
     setSelected(null);
+    setScreen('list');
   }
 
   async function openReport(id) {
@@ -70,13 +71,17 @@ export default function Admin() {
     if (res.ok) {
       setSelected(await res.json());
       setDetailView('formatted');
+      setScreen('detail');
     }
   }
 
   async function removeReport(id) {
     if (!window.confirm('Delete this brief? This cannot be undone.')) return;
     await fetch(`/api/reports/${id}`, { method: 'DELETE' });
-    if (selected && selected.id === id) setSelected(null);
+    if (selected && selected.id === id) {
+      setSelected(null);
+      setScreen('list');
+    }
     loadReports();
   }
 
@@ -85,6 +90,7 @@ export default function Admin() {
     if (typed !== 'DELETE') return;
     await fetch('/api/reports', { method: 'DELETE' });
     setSelected(null);
+    setScreen('list');
     loadReports();
   }
 
@@ -177,24 +183,28 @@ export default function Admin() {
     <div className="admin">
       <div className="admin-head">
         <div>
-          <p className="done-kicker">Developer access</p>
-          <h2 className="login-title">Submitted briefs</h2>
+          <p className="done-kicker">
+            {screen === 'list' ? 'Developer access' : `Developer access / ${screen === 'detail' ? 'Report' : 'Settings'}`}
+          </p>
+          <h2 className="login-title">
+            {screen === 'detail' ? 'Report' : screen === 'settings' ? 'Settings' : 'Submitted briefs'}
+          </h2>
         </div>
         <div className="admin-head-actions">
-          <button className="btn btn-ghost" type="button" onClick={() => setSettingsOpen(v => !v)}>
-            {settingsOpen ? 'Hide settings' : 'Settings'}
-          </button>
-          <a className="btn btn-ghost" href="/api/reports/export">Export all (.json)</a>
-          <button className="btn btn-ghost" type="button" onClick={logout}>Sign out</button>
+          {screen === 'list' ? (
+            <>
+              <button className="btn btn-ghost" type="button" onClick={() => setScreen('settings')}>Settings</button>
+              <a className="btn btn-ghost" href="/api/reports/export">Export all (.json)</a>
+              <button className="btn btn-ghost" type="button" onClick={logout}>Sign out</button>
+            </>
+          ) : (
+            <button className="btn btn-ghost" type="button" onClick={() => setScreen('list')}>Back to reports</button>
+          )}
         </div>
       </div>
 
-      <p className="admin-stats">
-        {reports.length} briefs · {weekCount} in the last 7 days · {totalAnswers} answers collected
-      </p>
-
-      {settingsOpen && (
-        <div className="admin-settings">
+      {screen === 'settings' && (
+        <div className="admin-settings admin-settings-page">
           <label className="setting">
             <input type="checkbox" checked={autoRefresh} onChange={e => setAutoRefresh(e.target.checked)} />
             Auto-refresh the list every 30 seconds
@@ -209,34 +219,7 @@ export default function Admin() {
         </div>
       )}
 
-      <div className="admin-toolbar">
-        <label className="admin-search-label">
-          Search reports
-          <input className="line" type="search" value={query} onChange={e => setQuery(e.target.value)} />
-        </label>
-        <label className="admin-select-label">
-          Sort
-          <select className="line" value={sort} onChange={e => setSort(e.target.value)}>
-            <option value="newest">Newest first</option>
-            <option value="oldest">Oldest first</option>
-            <option value="name">Name A-Z</option>
-          </select>
-        </label>
-        <div className="admin-range" role="group" aria-label="Filter by date">
-          {[['all', 'All'], ['7', '7 days'], ['30', '30 days']].map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              className={'range-btn' + (range === value ? ' is-on' : '')}
-              onClick={() => setRange(value)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {selected && (
+      {screen === 'detail' && selected && (
         <div className="report-detail">
           <div className="report-detail-head">
             <div>
@@ -263,7 +246,6 @@ export default function Admin() {
                   JSON
                 </button>
               </div>
-              <button className="btn btn-ghost" type="button" onClick={() => setSelected(null)}>Close</button>
             </div>
           </div>
 
@@ -288,33 +270,74 @@ export default function Admin() {
               ))}
             </ol>
           )}
+
+          <div className="report-detail-foot">
+            <a className="btn btn-ghost" href={`/api/reports/${selected.id}/download?format=md`}>Brief (.md)</a>
+            <a className="btn btn-ghost" href={`/api/reports/${selected.id}/download?format=json`}>Data (.json)</a>
+            <button className="btn btn-ghost btn-danger" type="button" onClick={() => removeReport(selected.id)}>Delete</button>
+          </div>
         </div>
       )}
 
-      {reports.length === 0 ? (
-        <p className="admin-empty">No briefs yet. They appear here as clients submit the form.</p>
-      ) : visible.length === 0 ? (
-        <p className="admin-empty">No reports match your filters.</p>
-      ) : (
-        <ul className="report-list">
-          {visible.map(r => (
-            <li className="report" key={r.id}>
-              <div className="report-info">
-                <p className="report-name">{r.meta.name || 'Unnamed client'}</p>
-                <p className="report-sub">
-                  {r.meta.org && <span>{r.meta.org} · </span>}
-                  {new Date(r.submittedAt).toLocaleString()} · {r.count} answers
-                </p>
-              </div>
-              <div className="report-actions">
-                <button className="btn btn-ghost" type="button" onClick={() => openReport(r.id)}>View</button>
-                <a className="btn btn-ghost" href={`/api/reports/${r.id}/download?format=md`}>Brief (.md)</a>
-                <a className="btn btn-ghost" href={`/api/reports/${r.id}/download?format=json`}>Data (.json)</a>
-                <button className="btn btn-ghost btn-danger" type="button" onClick={() => removeReport(r.id)}>Delete</button>
-              </div>
-            </li>
-          ))}
-        </ul>
+      {screen === 'list' && (
+        <>
+          <p className="admin-stats">
+            {reports.length} briefs · {weekCount} in the last 7 days · {totalAnswers} answers collected
+          </p>
+
+          <div className="admin-toolbar">
+            <label className="admin-search-label">
+              Search reports
+              <input className="line" type="search" value={query} onChange={e => setQuery(e.target.value)} />
+            </label>
+            <label className="admin-select-label">
+              Sort
+              <select className="line" value={sort} onChange={e => setSort(e.target.value)}>
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="name">Name A-Z</option>
+              </select>
+            </label>
+            <div className="admin-range" role="group" aria-label="Filter by date">
+              {[['all', 'All'], ['7', '7 days'], ['30', '30 days']].map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={'range-btn' + (range === value ? ' is-on' : '')}
+                  onClick={() => setRange(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {reports.length === 0 ? (
+            <p className="admin-empty">No briefs yet. They appear here as clients submit the form.</p>
+          ) : visible.length === 0 ? (
+            <p className="admin-empty">No reports match your filters.</p>
+          ) : (
+            <ul className="report-list">
+              {visible.map(r => (
+                <li className="report" key={r.id}>
+                  <div className="report-info">
+                    <p className="report-name">{r.meta.name || 'Unnamed client'}</p>
+                    <p className="report-sub">
+                      {r.meta.org && <span>{r.meta.org} · </span>}
+                      {new Date(r.submittedAt).toLocaleString()} · {r.count} answers
+                    </p>
+                  </div>
+                  <div className="report-actions">
+                    <button className="btn btn-ghost" type="button" onClick={() => openReport(r.id)}>View</button>
+                    <a className="btn btn-ghost" href={`/api/reports/${r.id}/download?format=md`}>Brief (.md)</a>
+                    <a className="btn btn-ghost" href={`/api/reports/${r.id}/download?format=json`}>Data (.json)</a>
+                    <button className="btn btn-ghost btn-danger" type="button" onClick={() => removeReport(r.id)}>Delete</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </div>
   );
