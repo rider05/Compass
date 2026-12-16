@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { sections, allQuestions } from './questions.js';
 
 const emptyMeta = { name: '', date: '', org: '', contact: '' };
@@ -13,8 +13,19 @@ export default function BriefForm() {
   const [draftRestored, setDraftRestored] = useState(false);
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState(1);
+  const stepRef = useRef(null);
+  const prevStep = useRef(step);
 
   const totalSteps = sections.length + 1;
+
+  /* After moving between steps, put the caret in the first field. */
+  useEffect(() => {
+    if (prevStep.current !== step) {
+      const el = stepRef.current && stepRef.current.querySelector('input, textarea, select');
+      if (el) el.focus({ preventScroll: true });
+    }
+    prevStep.current = step;
+  }, [step]);
 
   /* Restore a draft from this browser, then keep it updated as the client types. */
   useEffect(() => {
@@ -223,7 +234,7 @@ export default function BriefForm() {
           </p>
         )}
 
-        <div className="wizard-step" key={step} style={{ '--from-x': dir < 0 ? '-24px' : '24px' }}>
+        <div className="wizard-step" ref={stepRef} key={step} style={{ '--from-x': dir < 0 ? '-24px' : '24px' }}>
           {step === 0 ? (
             <>
               <h2 className="wizard-title">Your details</h2>
