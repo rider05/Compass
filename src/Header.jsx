@@ -67,7 +67,7 @@ export function Masthead() {
         software, portals and digital products.
       </p>
       <ul className="masthead-chips">
-        <li>36 questions</li>
+        <li>42 questions</li>
         <li>9 sections</li>
         <li>No technical knowledge required</li>
       </ul>

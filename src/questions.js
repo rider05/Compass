@@ -26,7 +26,8 @@ export const sections = [
         options: ['New project', 'Redesign / rebuild', 'Add features to an existing product', 'Not sure']
       },
       { id: 'q4', num: '04', type: 'long', text: 'If something already exists, share its website link, app name or reference materials.' },
-      { id: 'q5', num: '05', type: 'long', text: 'Why are you starting this project now? What situation or need led to it?' }
+      { id: 'q5', num: '05', type: 'long', text: 'Why are you starting this project now? What situation or need led to it?' },
+      { id: 'q6', num: '06', type: 'long', text: 'Name three things you do NOT expect from this project. (This sets the boundary as much as the wishlist does.)' }
     ]
   },
   {
@@ -35,7 +36,7 @@ export const sections = [
     sub: 'Who it is for, and what it should solve.',
     questions: [
       {
-        id: 'q6', num: '06', type: 'multi', other: true,
+        id: 'q7', num: '07', type: 'multi', other: true,
         text: 'Who will use this product?',
         options: [
           'General public / customers',
@@ -47,13 +48,15 @@ export const sections = [
           'A specific community or group'
         ]
       },
-      { id: 'q7', num: '07', type: 'long', text: 'What is the main problem or difficulty these users face today?' },
-      { id: 'q8', num: '08', type: 'long', text: 'What should users be able to accomplish using your product?' },
+      { id: 'q8', num: '08', type: 'long', text: 'What is the main problem these users face today - and what do they use instead?' },
+      { id: 'q9', num: '09', type: 'long', text: 'What should users be able to accomplish using your product?' },
       {
-        id: 'q9', num: '09', type: 'single',
+        id: 'q10', num: '10', type: 'single',
         text: 'Will different types of users need different access or permissions?',
         options: ['Yes', 'No', 'Not sure']
-      }
+      },
+      { id: 'q11', num: '11', type: 'text', text: 'Who must approve the final result before launch?' },
+      { id: 'q12', num: '12', type: 'text', text: 'Who else is affected but will not use the product? (e.g. finance, legal, support)' }
     ]
   },
   {
@@ -62,7 +65,7 @@ export const sections = [
     sub: 'What it should do.',
     questions: [
       {
-        id: 'q10', num: '10', type: 'multi', other: true,
+        id: 'q13', num: '13', type: 'multi', other: true,
         text: 'Which features do you think the product should include? Select all that apply.',
         options: [
           'User registration / login',
@@ -83,11 +86,11 @@ export const sections = [
           'Content management'
         ]
       },
-      { id: 'q11', num: '11', type: 'long', text: 'Describe the most important task a user should be able to complete. (Example: sign up, book a service, place an order.)' },
-      { id: 'q12', num: '12', type: 'long', text: 'Are there any must-have features that are essential for the first version?' },
-      { id: 'q13', num: '13', type: 'long', text: 'Are there features that can be added later, after the first version is launched?' },
+      { id: 'q14', num: '14', type: 'long', text: 'Describe the most important task a user should be able to complete. (Example: sign up, book a service, place an order.)' },
+      { id: 'q15', num: '15', type: 'long', text: 'Which features are essential for the first version? For each one: if it were not in v1, would you work around it, delay the launch, or cancel?' },
+      { id: 'q16', num: '16', type: 'long', text: 'Which features can wait until after the first version is launched?' },
       {
-        id: 'q14', num: '14', type: 'single',
+        id: 'q17', num: '17', type: 'single',
         text: 'Do you need an admin or management area to control users, content, orders or data?',
         options: ['Yes', 'No', 'Not sure']
       }
@@ -99,7 +102,7 @@ export const sections = [
     sub: 'How it should look and feel.',
     questions: [
       {
-        id: 'q15', num: '15', type: 'multi',
+        id: 'q18', num: '18', type: 'multi',
         text: 'What style or look do you prefer?',
         options: [
           'Simple and minimal',
@@ -112,12 +115,12 @@ export const sections = [
         ]
       },
       {
-        id: 'q16', num: '16', type: 'single',
+        id: 'q19', num: '19', type: 'single',
         text: 'Do you have a logo, brand colors, fonts or design guidelines?',
         options: ['Yes - available to share', 'Some of these', 'No - need help creating them']
       },
-      { id: 'q17', num: '17', type: 'long', text: 'Share links or names of websites/apps whose design or features you like. What do you like about them?' },
-      { id: 'q18', num: '18', type: 'long', text: 'Do you have any specific design requirements or things you do not want?' }
+      { id: 'q20', num: '20', type: 'long', text: 'Share links or names of websites/apps whose design or features you like. What do you like about them?' },
+      { id: 'q21', num: '21', type: 'long', text: 'Do you have any specific design requirements or things you do not want?' }
     ]
   },
   {
@@ -126,17 +129,17 @@ export const sections = [
     sub: 'Where and on what it will be used.',
     questions: [
       {
-        id: 'q19', num: '19', type: 'multi',
-        text: 'Where should people be able to use the product?',
+        id: 'q22', num: '22', type: 'multi',
+        text: 'Where will users actually be when using it? Pick the main ones - is one platform acceptable for the first version?',
         options: ['Mobile phones', 'Tablets', 'Desktop / laptop', 'All screen sizes', 'Android app', 'iPhone / iPad app']
       },
       {
-        id: 'q20', num: '20', type: 'single',
+        id: 'q23', num: '23', type: 'single',
         text: 'Should the product work well on different screen sizes (responsive design)?',
         options: ['Yes', 'No', 'Not sure']
       },
-      { id: 'q21', num: '21', type: 'text', text: 'Which languages should the product support?' },
-      { id: 'q22', num: '22', type: 'long', text: 'Should users be able to access it from anywhere, or only within a specific organization/location?' }
+      { id: 'q24', num: '24', type: 'text', text: 'Which languages should the product support?' },
+      { id: 'q25', num: '25', type: 'long', text: 'Should users be able to access it from anywhere, or only within a specific organization/location?' }
     ]
   },
   {
@@ -145,13 +148,13 @@ export const sections = [
     sub: 'What goes in, and what it connects to.',
     questions: [
       {
-        id: 'q23', num: '23', type: 'single',
+        id: 'q26', num: '26', type: 'single',
         text: 'Who will provide the text, images, product details and other content?',
         options: ['Client will provide', 'Developer to create / arrange', 'Shared responsibility', 'Not sure']
       },
-      { id: 'q24', num: '24', type: 'long', text: 'Will the product need to store or manage information? If yes, what kind?' },
+      { id: 'q27', num: '27', type: 'long', text: 'Will the product need to store or manage information? If yes, what kind?' },
       {
-        id: 'q25', num: '25', type: 'multi', other: true,
+        id: 'q28', num: '28', type: 'multi', other: true,
         text: 'Does it need to connect with any existing services or tools?',
         options: [
           'Payment gateway',
@@ -166,11 +169,11 @@ export const sections = [
         ]
       },
       {
-        id: 'q26', num: '26', type: 'single',
+        id: 'q29', num: '29', type: 'single',
         text: 'Do you already have a domain name, hosting/server account or app-store account?',
         options: ['Yes - ready', 'Some are available', 'No - need guidance', 'Not sure']
       },
-      { id: 'q27', num: '27', type: 'long', text: 'Are there any privacy, security or access requirements we should know about?' }
+      { id: 'q30', num: '30', type: 'long', text: 'Are there any privacy, security or access requirements we should know about?' }
     ]
   },
   {
@@ -179,18 +182,23 @@ export const sections = [
     sub: 'When you need it, and roughly what you can invest.',
     questions: [
       {
-        id: 'q28', num: '28', type: 'single',
+        id: 'q31', num: '31', type: 'single',
         text: 'When would you ideally like the project to be completed?',
         options: ['As soon as possible', 'Within 2-4 weeks', 'Within 1-3 months', 'More than 3 months', 'Flexible / no fixed deadline']
       },
-      { id: 'q29', num: '29', type: 'long', text: 'Is there a fixed launch date or an important event connected to this project?' },
+      { id: 'q32', num: '32', type: 'long', text: 'Is there a fixed launch date or an important event connected to this project?' },
       {
-        id: 'q30', num: '30', type: 'single',
+        id: 'q33', num: '33', type: 'single',
         text: 'Do you have an estimated budget range for this project?',
         options: ['Below ₹10,000', '₹10,000-₹25,000', '₹25,000-₹50,000', '₹50,000-₹1,00,000', 'Above ₹1,00,000', 'Prefer to discuss', 'Not decided yet']
       },
       {
-        id: 'q31', num: '31', type: 'single',
+        id: 'q34', num: '34', type: 'single',
+        text: 'Is that budget approved, and who controls it?',
+        options: ['Approved - I decide', 'Approved - someone else signs off', 'Pending sign-off', 'Not decided yet']
+      },
+      {
+        id: 'q35', num: '35', type: 'single',
         text: 'Would you prefer the project to be delivered in stages (first version, then additional features)?',
         options: ['Yes', 'Open to recommendation', 'No']
       }
@@ -202,7 +210,7 @@ export const sections = [
     sub: 'What happens once it is live.',
     questions: [
       {
-        id: 'q32', num: '32', type: 'multi',
+        id: 'q36', num: '36', type: 'multi',
         text: 'What support might you need after the product is launched?',
         options: [
           'Bug fixes',
@@ -215,11 +223,11 @@ export const sections = [
         ]
       },
       {
-        id: 'q33', num: '33', type: 'single',
+        id: 'q37', num: '37', type: 'single',
         text: 'Who will manage the product after launch?',
         options: ['Client / own team', 'Developer / freelancer', 'Shared responsibility', 'Not decided']
       },
-      { id: 'q34', num: '34', type: 'long', text: 'How will you know this project is successful? What result do you expect?' }
+      { id: 'q38', num: '38', type: 'long', text: 'Six months after launch, which number should have moved for this to be a success - and how will you check it?' }
     ]
   },
   {
@@ -227,8 +235,10 @@ export const sections = [
     title: 'Final Notes',
     sub: 'Anything else, and sign-off.',
     questions: [
-      { id: 'q35', num: '35', type: 'long', text: 'What is the single most important thing this product must achieve?' },
-      { id: 'q36', num: '36', type: 'long', text: 'Is there anything else I should know before preparing the proposal or estimate?' }
+      { id: 'q39', num: '39', type: 'long', text: 'What are you most worried about going wrong?' },
+      { id: 'q40', num: '40', type: 'long', text: 'What have we not asked that we should?' },
+      { id: 'q41', num: '41', type: 'long', text: 'What is the single most important thing this product must achieve?' },
+      { id: 'q42', num: '42', type: 'long', text: 'Is there anything else I should know before preparing the proposal or estimate?' }
     ]
   }
 ];
