@@ -513,6 +513,31 @@ section { margin-top: 52px; scroll-margin-top: 72px; }
 
 .wizard-progress { display: grid; gap: 5px; }
 
+.wizard-hint {
+  margin: 10px 0 0;
+  font-size: 11.5px;
+  color: var(--muted);
+  letter-spacing: .02em;
+}
+
+.wizard-hint kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 2px 5px;
+  margin-right: 2px;
+  text-align: center;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--field);
+  font: 500 10.5px/1.3 var(--sans);
+  color: var(--ink);
+}
+
+@media (hover: none) {
+  .wizard-hint { display: none; }
+}
+
 .wizard-tick {
   height: 4px;
   border-radius: 999px;
@@ -1075,7 +1100,7 @@ section { margin-top: 52px; scroll-margin-top: 72px; }
   .masthead h1 { color: #000; font-size: 34px; }
   .masthead-strip, .lede { color: #444; }
   .masthead-chips li { border-color: #999; background: none; color: #000; }
-  .theme-toggle, .nav, .submit-bar, .footer a { display: none; }
+  .theme-toggle, .nav, .submit-bar, .wizard-hint, .footer a { display: none; }
   .doc { padding: 28px 0 0; }
   .why { background: none; border-left: 3px solid #b84300; border-radius: 0; padding: 2px 0 2px 18px; }
   .why-dot { display: none; }

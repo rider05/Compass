@@ -13,6 +13,8 @@ export default function BriefForm() {
   const [draftRestored, setDraftRestored] = useState(false);
   const [step, setStep] = useState(0);
 
+  const totalSteps = sections.length + 1;
+
   /* Restore a draft from this browser, then keep it updated as the client types. */
   useEffect(() => {
     try {
@@ -67,6 +69,30 @@ export default function BriefForm() {
     window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
   }
 
+  /* Keyboard: arrows move between steps, 1-9 and 0 jump to a step. */
+  useEffect(() => {
+    function onKey(e) {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const t = e.target;
+      if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        go(Math.min(step + 1, totalSteps - 1));
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        go(Math.max(step - 1, 0));
+      } else if (/^[0-9]$/.test(e.key)) {
+        const target = e.key === '0' ? totalSteps - 1 : Number(e.key) - 1;
+        if (target < totalSteps) {
+          e.preventDefault();
+          go(target);
+        }
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [step, totalSteps]);
+
   async function submit() {
     setStatus('saving');
     setError('');
@@ -114,7 +140,6 @@ export default function BriefForm() {
     return hasAnswer || Boolean((other[q.id] || '').trim());
   }).length;
 
-  const totalSteps = sections.length + 1;
   const section = step === 0 ? null : sections[step - 1];
 
   if (status === 'done') {
@@ -184,6 +209,9 @@ export default function BriefForm() {
               />
             ))}
           </div>
+          <p className="wizard-hint">
+            <kbd>←</kbd><kbd>→</kbd> move between steps · <kbd>1-9</kbd><kbd>0</kbd> jump to a step
+          </p>
         </div>
 
         {draftRestored && (
