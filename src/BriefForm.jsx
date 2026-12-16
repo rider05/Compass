@@ -18,10 +18,12 @@ export default function BriefForm() {
 
   const totalSteps = sections.length + 1;
 
-  /* After moving between steps, put the caret in the first field. */
+  /* After moving between steps, scroll the step into view and put the caret in the first field. */
   useEffect(() => {
-    if (prevStep.current !== step) {
-      const el = stepRef.current && stepRef.current.querySelector('input, textarea, select');
+    if (prevStep.current !== step && stepRef.current) {
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      stepRef.current.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+      const el = stepRef.current.querySelector('input, textarea, select');
       if (el) el.focus({ preventScroll: true });
     }
     prevStep.current = step;
@@ -78,8 +80,6 @@ export default function BriefForm() {
   function go(next) {
     setDir(next >= step ? 1 : -1);
     setStep(next);
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
   }
 
   /* Keyboard: arrows move between steps, 1-9 and 0 jump to a step. */

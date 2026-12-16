@@ -577,7 +577,7 @@ section { margin-top: 52px; scroll-margin-top: 72px; }
 
 .wizard-sub { margin: 0 0 26px; color: var(--muted); font-size: 14px; max-width: 60ch; }
 
-.wizard-step { min-height: 360px; }
+.wizard-step { min-height: 360px; scroll-margin-top: 72px; }
 
 @media (prefers-reduced-motion: no-preference) {
   .wizard-step { animation: step-in .45s var(--ease-out) both; }
