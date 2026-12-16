@@ -589,7 +589,9 @@ function sanitizeMeta(meta) {
     name: str(m.name, 200),
     date: str(m.date, 40),
     org: str(m.org, 200),
-    contact: str(m.contact, 200)
+    contact: str(m.contact, 200),
+    phone: str(m.phone, 60),
+    address: str(m.address, 300)
   };
 }
 
@@ -641,7 +643,7 @@ function csvCell(value) {
 }
 
 function toCsv(reports) {
-  const header = ['ID', 'Submitted At', 'Status', 'Name', 'Organization', 'Contact', 'Date', 'Answers Count', 'Notes', 'Answers'];
+  const header = ['ID', 'Submitted At', 'Status', 'Name', 'Organization', 'Contact', 'Phone', 'Address', 'Date', 'Answers Count', 'Notes', 'Answers'];
   const rows = [header.map(csvCell).join(',')];
   for (const r of reports) {
     const m = r.meta || {};
@@ -654,6 +656,8 @@ function toCsv(reports) {
       m.name || '',
       m.org || '',
       m.contact || '',
+      m.phone || '',
+      m.address || '',
       m.date || '',
       answers.length,
       r.notes || '',
@@ -691,7 +695,9 @@ function toMarkdown(r) {
   ];
   if (m.name) lines.push(`- **Name:** ${m.name}`);
   if (m.org) lines.push(`- **Business / organization:** ${m.org}`);
-  if (m.contact) lines.push(`- **Email / phone:** ${m.contact}`);
+  if (m.contact) lines.push(`- **Email:** ${m.contact}`);
+  if (m.phone) lines.push(`- **Contact number:** ${m.phone}`);
+  if (m.address) lines.push(`- **Address:** ${m.address}`);
   if (m.date) lines.push(`- **Date:** ${m.date}`);
   if (r.notes) lines.push('', '## Developer Notes', '', r.notes);
   lines.push('');

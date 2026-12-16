@@ -63,7 +63,7 @@ const authed = (url, opts = {}) =>
 
 test('public form can submit a brief', async () => {
   const res = await fetch(BASE + '/api/reports', json({
-    meta: { name: 'Test Client', org: 'Acme' },
+    meta: { name: 'Test Client', org: 'Acme', contact: 'client@example.com', phone: '+91 98765 43210', address: '12 MG Road, Bengaluru' },
     answers: [{ q: '01 What would you like to create?', a: ['Web application / dashboard'] }]
   }));
   assert.equal(res.status, 201);
@@ -112,6 +112,8 @@ test('report contents are sealed in storage', async () => {
 test('detail and download are decrypted for the developer', async () => {
   const detail = await (await authed(`${BASE}/api/reports/${reportId}`)).json();
   assert.equal(detail.meta.name, 'Test Client');
+  assert.equal(detail.meta.phone, '+91 98765 43210');
+  assert.equal(detail.meta.address, '12 MG Road, Bengaluru');
   assert.equal(detail.answers.length, 1);
 
   const md = await authed(`${BASE}/api/reports/${reportId}/download?format=md`);

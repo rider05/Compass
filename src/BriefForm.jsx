@@ -12,7 +12,7 @@ function todayISO() {
 }
 
 function makeEmptyMeta() {
-  return { name: '', date: todayISO(), org: '', contact: '' };
+  return { name: '', date: todayISO(), org: '', contact: '', phone: '', address: '' };
 }
 
 function buildPayloadAnswers(questions, answers, other) {
@@ -39,7 +39,9 @@ function toClientMarkdown(meta, payloadAnswers) {
   const lines = ['# Compass - Client Brief', ''];
   if (meta.name) lines.push(`- **Name:** ${meta.name}`);
   if (meta.org) lines.push(`- **Business / organization:** ${meta.org}`);
-  if (meta.contact) lines.push(`- **Email / phone:** ${meta.contact}`);
+  if (meta.contact) lines.push(`- **Email:** ${meta.contact}`);
+  if (meta.phone) lines.push(`- **Contact number:** ${meta.phone}`);
+  if (meta.address) lines.push(`- **Address:** ${meta.address}`);
   if (meta.date) lines.push(`- **Date:** ${meta.date}`);
   lines.push('');
   for (const item of payloadAnswers) {
@@ -106,7 +108,7 @@ export default function BriefForm({ sections = defaultSections }) {
         const hasSavedContent =
           Object.values(draft.answers || {}).some(v => (Array.isArray(v) ? v.length > 0 : Boolean(String(v || '').trim()))) ||
           Object.values(draft.other || {}).some(v => Boolean(String(v || '').trim())) ||
-          Boolean((draft.meta && (draft.meta.name || draft.meta.org || draft.meta.contact)));
+          Boolean((draft.meta && (draft.meta.name || draft.meta.org || draft.meta.contact || draft.meta.phone || draft.meta.address)));
         setMeta({ ...makeEmptyMeta(), ...draft.meta });
         setAnswers(draft.answers || {});
         setOther(draft.other || {});
@@ -378,7 +380,9 @@ export default function BriefForm({ sections = defaultSections }) {
                 <label>Your name<input type="text" placeholder="e.g. Joe" value={meta.name} onChange={e => setMeta({ ...meta, name: e.target.value })} /></label>
                 <label>Date<input type="date" value={meta.date} onChange={e => setMeta({ ...meta, date: e.target.value })} /></label>
                 <label>Business / organization<input type="text" placeholder="e.g. Smith" value={meta.org} onChange={e => setMeta({ ...meta, org: e.target.value })} /></label>
-                <label>Email / phone<input type="text" placeholder="e.g. joe@example.com" value={meta.contact} onChange={e => setMeta({ ...meta, contact: e.target.value })} /></label>
+                <label>Email<input type="email" placeholder="e.g. joe@example.com" value={meta.contact} onChange={e => setMeta({ ...meta, contact: e.target.value })} /></label>
+                <label>Contact number<input type="tel" placeholder="e.g. +91 98765 43210" value={meta.phone} onChange={e => setMeta({ ...meta, phone: e.target.value })} /></label>
+                <label>Address<input type="text" placeholder="e.g. 12 MG Road, Bengaluru 560001" value={meta.address} onChange={e => setMeta({ ...meta, address: e.target.value })} /></label>
               </div>
             </>
           ) : isReview ? (

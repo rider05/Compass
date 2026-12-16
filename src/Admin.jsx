@@ -22,7 +22,9 @@ function reportToMarkdown(r) {
   ];
   if (m.name) lines.push(`- **Name:** ${m.name}`);
   if (m.org) lines.push(`- **Business / organization:** ${m.org}`);
-  if (m.contact) lines.push(`- **Email / phone:** ${m.contact}`);
+  if (m.contact) lines.push(`- **Email:** ${m.contact}`);
+  if (m.phone) lines.push(`- **Contact number:** ${m.phone}`);
+  if (m.address) lines.push(`- **Address:** ${m.address}`);
   if (m.date) lines.push(`- **Date:** ${m.date}`);
   if (r.notes) lines.push('', '## Developer Notes', '', r.notes);
   lines.push('');
@@ -53,7 +55,7 @@ function matchesSearch(report, needle) {
   const answerText = Array.isArray(report.answers)
     ? report.answers.map(item => `${item.q || ''} ${(item.a || []).join(' ')}`).join(' ')
     : '';
-  const haystack = `${report.id || ''} ${m.name || ''} ${m.org || ''} ${m.contact || ''} ${report.notes || ''} ${answerText}`.toLowerCase();
+  const haystack = `${report.id || ''} ${m.name || ''} ${m.org || ''} ${m.contact || ''} ${m.phone || ''} ${m.address || ''} ${report.notes || ''} ${answerText}`.toLowerCase();
   return haystack.includes(needle);
 }
 
@@ -762,9 +764,11 @@ export default function Admin({ onQuestionsChange }) {
             </div>
           </div>
 
-          {(selected.meta.contact || selected.meta.date) && (
+          {(selected.meta.contact || selected.meta.phone || selected.meta.address || selected.meta.date) && (
             <div className="report-meta">
-              {selected.meta.contact && <p><span>Email / phone</span>{selected.meta.contact}</p>}
+              {selected.meta.contact && <p><span>Email</span>{selected.meta.contact}</p>}
+              {selected.meta.phone && <p><span>Contact number</span>{selected.meta.phone}</p>}
+              {selected.meta.address && <p><span>Address</span>{selected.meta.address}</p>}
               {selected.meta.date && <p><span>Client date</span>{selected.meta.date}</p>}
               <p><span>Report ID</span>{selected.id.slice(0, 8)}</p>
             </div>
