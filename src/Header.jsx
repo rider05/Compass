@@ -8,7 +8,7 @@ function preferredTheme() {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
-export function Masthead() {
+export function Masthead({ admin = false }) {
   const [theme, setTheme] = useState(preferredTheme);
   const btnRef = useRef(null);
 
@@ -37,9 +37,9 @@ export function Masthead() {
   return (
     <header className="masthead">
       <div className="masthead-strip">
-        <span>Compass · Digital Project Discovery</span>
+        <span>{admin ? 'Compass · Developer Console' : 'Compass · Digital Project Discovery'}</span>
         <span className="strip-right">
-          <span>Client Brief</span>
+          <span>{admin ? 'Admin' : 'Client Brief'}</span>
           <button
             ref={btnRef}
             className="theme-toggle"
@@ -63,13 +63,24 @@ export function Masthead() {
         </svg>
       </h1>
       <p className="lede">
-        A general-purpose client questionnaire for websites, web applications, mobile apps,
-        software, portals and digital products.
+        {admin
+          ? 'Review, search and export the briefs clients have submitted through the questionnaire.'
+          : 'A general-purpose client questionnaire for websites, web applications, mobile apps, software, portals and digital products.'}
       </p>
       <ul className="masthead-chips">
-        <li>42 questions</li>
-        <li>10 steps</li>
-        <li>No technical knowledge required</li>
+        {admin ? (
+          <>
+            <li>Submitted briefs</li>
+            <li>Search & filters</li>
+            <li>Export .md / .json</li>
+          </>
+        ) : (
+          <>
+            <li>42 questions</li>
+            <li>10 steps</li>
+            <li>No technical knowledge required</li>
+          </>
+        )}
       </ul>
     </header>
   );

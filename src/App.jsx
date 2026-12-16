@@ -20,7 +20,7 @@ export default function App() {
 
   return (
     <main className="sheet">
-      <Masthead />
+      <Masthead admin={isAdmin} />
       {isAdmin ? <Admin /> : <BriefForm />}
       <footer className="footer">
         <span>Compass · Client Brief</span>
