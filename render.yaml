@@ -18,3 +18,5 @@ services:
         value: false
       - key: RETENTION_DAYS
         value: 180
+      - key: REPORT_KEY
+        sync: false

@@ -21,9 +21,13 @@ app.use(express.json({ limit: '1mb' }));
 const PORT = process.env.PORT || 3001;
 const SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const ADMIN_USER = process.env.ADMIN_USER || 'developer';
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || crypto.randomBytes(9).toString('base64url');
-if (!process.env.ADMIN_PASSWORD) {
+const ADMIN_PASSWORD_HASH = process.env.ADMIN_PASSWORD_HASH || '';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || (ADMIN_PASSWORD_HASH ? '' : crypto.randomBytes(9).toString('base64url'));
+if (!ADMIN_PASSWORD_HASH && !process.env.ADMIN_PASSWORD) {
   console.log(`[compass] ADMIN_PASSWORD is not set. Use this one for this run: ${ADMIN_PASSWORD}`);
+}
+if (!ADMIN_PASSWORD_HASH) {
+  console.log('[compass] ADMIN_PASSWORD_HASH is not set - falling back to the plaintext ADMIN_PASSWORD.');
 }
 if (!process.env.SESSION_SECRET) {
   console.log('[compass] SESSION_SECRET is not set. Sessions reset when the server restarts.');
@@ -34,6 +38,20 @@ const DATA_FILE = path.join(DATA_DIR, 'reports.json');
 
 /* Delete reports older than this many days. 0 keeps everything. */
 const RETENTION_DAYS = Number(process.env.RETENTION_DAYS || 0);
+
+/* Optional at-rest encryption key for report contents: 32 bytes as hex or base64. */
+const REPORT_KEY = (() => {
+  const raw = process.env.REPORT_KEY || '';
+  if (!raw) return null;
+  const buf = /^[0-9a-f]{64}$/i.test(raw) ? Buffer.from(raw, 'hex') : Buffer.from(raw, 'base64');
+  return buf.length === 32 ? buf : null;
+})();
+if (process.env.REPORT_KEY && !REPORT_KEY) {
+  console.error('[compass] REPORT_KEY must be 32 bytes (64 hex chars or base64). Encryption stays off.');
+}
+if (!REPORT_KEY) {
+  console.warn('[compass] REPORT_KEY is not set - report contents are stored unencrypted.');
+}
 
 const DATABASE_URL = process.env.DATABASE_URL;
 const useSsl = process.env.DATABASE_SSL !== 'false';
@@ -61,24 +79,50 @@ function saveReports(reports) {
   fs.writeFileSync(DATA_FILE, JSON.stringify(reports, null, 2));
 }
 
+/* Envelope encryption for report contents (AES-256-GCM). Values that are not
+   sealed envelopes pass through, so plaintext rows stay readable. */
+
+function seal(value) {
+  if (!REPORT_KEY) return value;
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', REPORT_KEY, iv);
+  const data = Buffer.concat([cipher.update(JSON.stringify(value), 'utf8'), cipher.final()]);
+  return {
+    enc: 1,
+    iv: iv.toString('base64'),
+    tag: cipher.getAuthTag().toString('base64'),
+    data: data.toString('base64')
+  };
+}
+
+function open(value) {
+  if (!value || typeof value !== 'object' || value.enc !== 1) return value;
+  if (!REPORT_KEY) throw new Error('REPORT_KEY is required to read encrypted reports');
+  const decipher = crypto.createDecipheriv('aes-256-gcm', REPORT_KEY, Buffer.from(value.iv, 'base64'));
+  decipher.setAuthTag(Buffer.from(value.tag, 'base64'));
+  const text = Buffer.concat([decipher.update(Buffer.from(value.data, 'base64')), decipher.final()]).toString('utf8');
+  return JSON.parse(text);
+}
+
 /* Storage API - Postgres in production, JSON file locally. */
 
 async function insertReport(report) {
+  const row = { ...report, meta: seal(report.meta), answers: seal(report.answers) };
   if (pool) {
     await pool.query(
       'insert into reports (id, submitted_at, meta, answers, answers_count) values ($1, $2, $3, $4, $5)',
       [
-        report.id,
-        report.submittedAt,
-        JSON.stringify(report.meta),
-        JSON.stringify(report.answers),
+        row.id,
+        row.submittedAt,
+        JSON.stringify(row.meta),
+        JSON.stringify(row.answers),
         report.answers.length
       ]
     );
     return;
   }
   const reports = loadReports();
-  reports.unshift(report);
+  reports.unshift(row);
   saveReports(reports);
 }
 
@@ -90,11 +134,11 @@ async function listReports() {
     return rows.map(r => ({
       id: r.id,
       submittedAt: new Date(r.submitted_at).toISOString(),
-      meta: r.meta,
+      meta: open(r.meta),
       count: r.answers_count
     }));
   }
-  return loadReports().map(r => ({ id: r.id, submittedAt: r.submittedAt, meta: r.meta, count: r.answers.length }));
+  return loadReports().map(r => ({ id: r.id, submittedAt: r.submittedAt, meta: open(r.meta), count: r.answers_count || (Array.isArray(r.answers) ? r.answers.length : 0) }));
 }
 
 async function findReport(id) {
@@ -105,11 +149,12 @@ async function findReport(id) {
     return {
       id: r.id,
       submittedAt: new Date(r.submitted_at).toISOString(),
-      meta: r.meta,
-      answers: r.answers
+      meta: open(r.meta),
+      answers: open(r.answers)
     };
   }
-  return loadReports().find(r => r.id === id) || null;
+  const r = loadReports().find(x => x.id === id);
+  return r ? { ...r, meta: open(r.meta), answers: open(r.answers) } : null;
 }
 
 async function deleteReport(id) {
@@ -130,11 +175,11 @@ async function allReports() {
     return rows.map(r => ({
       id: r.id,
       submittedAt: new Date(r.submitted_at).toISOString(),
-      meta: r.meta,
-      answers: r.answers
+      meta: open(r.meta),
+      answers: open(r.answers)
     }));
   }
-  return loadReports();
+  return loadReports().map(r => ({ ...r, meta: open(r.meta), answers: open(r.answers) }));
 }
 
 async function pruneReports() {
@@ -223,6 +268,18 @@ function safeEqual(a, b) {
   return ab.length === bb.length && crypto.timingSafeEqual(ab, bb);
 }
 
+/* Prefer a scrypt hash (ADMIN_PASSWORD_HASH); fall back to the plaintext env var. */
+function verifyPassword(input) {
+  if (ADMIN_PASSWORD_HASH) {
+    const [scheme, saltB64, hashB64] = ADMIN_PASSWORD_HASH.split('$');
+    if (scheme !== 'scrypt' || !saltB64 || !hashB64) return false;
+    const expected = Buffer.from(hashB64, 'base64');
+    const actual = crypto.scryptSync(input, Buffer.from(saltB64, 'base64'), expected.length);
+    return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+  }
+  return safeEqual(input, ADMIN_PASSWORD);
+}
+
 /* ---------- Login rate limit ---------- */
 
 const attempts = new Map();
@@ -254,7 +311,7 @@ app.post('/api/login', (req, res) => {
     return res.status(429).json({ error: 'Too many attempts. Try again in a few minutes.' });
   }
   const { username, password } = req.body || {};
-  if (!safeEqual(username || '', ADMIN_USER) || !safeEqual(password || '', ADMIN_PASSWORD)) {
+  if (!safeEqual(username || '', ADMIN_USER) || !verifyPassword(password || '')) {
     recordFailure(ip);
     return res.status(401).json({ error: 'Wrong username or password.' });
   }
