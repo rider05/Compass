@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 export default function Admin() {
   const [me, setMe] = useState(null);
   const [reports, setReports] = useState([]);
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState(null);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -49,6 +51,19 @@ export default function Admin() {
     await fetch('/api/logout', { method: 'POST' });
     setMe({ authed: false, user: null });
     setReports([]);
+    setSelected(null);
+  }
+
+  async function openReport(id) {
+    const res = await fetch(`/api/reports/${id}`);
+    if (res.ok) setSelected(await res.json());
+  }
+
+  async function removeReport(id) {
+    if (!window.confirm('Delete this brief? This cannot be undone.')) return;
+    await fetch(`/api/reports/${id}`, { method: 'DELETE' });
+    if (selected && selected.id === id) setSelected(null);
+    loadReports();
   }
 
   if (!me) return <p className="admin-loading">Loading...</p>;
@@ -123,6 +138,11 @@ export default function Admin() {
     );
   }
 
+  const needle = query.trim().toLowerCase();
+  const visible = reports.filter(r =>
+    `${r.meta.name} ${r.meta.org}`.toLowerCase().includes(needle)
+  );
+
   return (
     <div className="admin">
       <div className="admin-head">
@@ -130,14 +150,59 @@ export default function Admin() {
           <p className="done-kicker">Developer access</p>
           <h2 className="login-title">Submitted briefs</h2>
         </div>
-        <button className="btn btn-ghost" type="button" onClick={logout}>Sign out</button>
+        <div className="admin-head-actions">
+          <a className="btn btn-ghost" href="/api/reports/export">Export all (.json)</a>
+          <button className="btn btn-ghost" type="button" onClick={logout}>Sign out</button>
+        </div>
       </div>
+
+      <div className="admin-toolbar">
+        <label className="admin-search-label">
+          Search reports
+          <input className="line" type="search" value={query} onChange={e => setQuery(e.target.value)} />
+        </label>
+      </div>
+
+      {selected && (
+        <div className="report-detail">
+          <div className="report-detail-head">
+            <div>
+              <p className="report-name">{selected.meta.name || 'Unnamed client'}</p>
+              <p className="report-sub">
+                {selected.meta.org && <span>{selected.meta.org} · </span>}
+                {new Date(selected.submittedAt).toLocaleString()}
+              </p>
+            </div>
+            <button className="btn btn-ghost" type="button" onClick={() => setSelected(null)}>Close</button>
+          </div>
+
+          {(selected.meta.contact || selected.meta.date) && (
+            <div className="report-meta">
+              {selected.meta.contact && <p><span>Email / phone</span>{selected.meta.contact}</p>}
+              {selected.meta.date && <p><span>Client date</span>{selected.meta.date}</p>}
+            </div>
+          )}
+
+          <ol className="report-answers">
+            {selected.answers.map((a, i) => (
+              <li key={i}>
+                <p className="report-q">{a.q}</p>
+                <ul>
+                  {a.a.map((v, j) => <li key={j}>{v}</li>)}
+                </ul>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
 
       {reports.length === 0 ? (
         <p className="admin-empty">No briefs yet. They appear here as clients submit the form.</p>
+      ) : visible.length === 0 ? (
+        <p className="admin-empty">No reports match your search.</p>
       ) : (
         <ul className="report-list">
-          {reports.map(r => (
+          {visible.map(r => (
             <li className="report" key={r.id}>
               <div className="report-info">
                 <p className="report-name">{r.meta.name || 'Unnamed client'}</p>
@@ -147,8 +212,10 @@ export default function Admin() {
                 </p>
               </div>
               <div className="report-actions">
+                <button className="btn btn-ghost" type="button" onClick={() => openReport(r.id)}>View</button>
                 <a className="btn btn-ghost" href={`/api/reports/${r.id}/download?format=md`}>Brief (.md)</a>
                 <a className="btn btn-ghost" href={`/api/reports/${r.id}/download?format=json`}>Data (.json)</a>
+                <button className="btn btn-ghost btn-danger" type="button" onClick={() => removeReport(r.id)}>Delete</button>
               </div>
             </li>
           ))}

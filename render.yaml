@@ -16,3 +16,5 @@ services:
         sync: false
       - key: DATABASE_SSL
         value: false
+      - key: RETENTION_DAYS
+        value: 180

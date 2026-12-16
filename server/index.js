@@ -32,6 +32,9 @@ if (!process.env.SESSION_SECRET) {
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'reports.json');
 
+/* Delete reports older than this many days. 0 keeps everything. */
+const RETENTION_DAYS = Number(process.env.RETENTION_DAYS || 0);
+
 const DATABASE_URL = process.env.DATABASE_URL;
 const useSsl = process.env.DATABASE_SSL !== 'false';
 const pool = DATABASE_URL
@@ -107,6 +110,44 @@ async function findReport(id) {
     };
   }
   return loadReports().find(r => r.id === id) || null;
+}
+
+async function deleteReport(id) {
+  if (pool) {
+    const result = await pool.query('delete from reports where id::text = $1', [id]);
+    return result.rowCount > 0;
+  }
+  const reports = loadReports();
+  const next = reports.filter(r => r.id !== id);
+  if (next.length === reports.length) return false;
+  saveReports(next);
+  return true;
+}
+
+async function allReports() {
+  if (pool) {
+    const { rows } = await pool.query('select * from reports order by submitted_at desc');
+    return rows.map(r => ({
+      id: r.id,
+      submittedAt: new Date(r.submitted_at).toISOString(),
+      meta: r.meta,
+      answers: r.answers
+    }));
+  }
+  return loadReports();
+}
+
+async function pruneReports() {
+  if (!RETENTION_DAYS) return;
+  if (pool) {
+    await pool.query(
+      "delete from reports where submitted_at < now() - ($1 || ' days')::interval",
+      [RETENTION_DAYS]
+    );
+    return;
+  }
+  const cutoff = Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000;
+  saveReports(loadReports().filter(r => new Date(r.submittedAt).getTime() >= cutoff));
 }
 
 /* Create the reports table on boot when a database is configured.
@@ -270,6 +311,7 @@ app.post('/api/reports', async (req, res) => {
   }
   try {
     await insertReport(report);
+    await pruneReports().catch(() => {});
     res.status(201).json({ id: report.id });
   } catch (err) {
     console.error('[compass] could not save report:', err.message);
@@ -283,6 +325,17 @@ app.get('/api/reports', requireAuth, async (req, res) => {
   } catch (err) {
     console.error('[compass] could not load reports:', err.message);
     res.status(500).json({ error: 'Could not load reports.' });
+  }
+});
+
+/* Must stay above /api/reports/:id so "export" is not read as an id. */
+app.get('/api/reports/export', requireAuth, async (req, res) => {
+  try {
+    res.setHeader('Content-Disposition', 'attachment; filename="compass-reports.json"');
+    res.json(await allReports());
+  } catch (err) {
+    console.error('[compass] could not export reports:', err.message);
+    res.status(500).json({ error: 'Could not export reports.' });
   }
 });
 
@@ -323,6 +376,26 @@ app.get('/api/reports/:id/download', requireAuth, async (req, res) => {
     res.type('application/json').send(JSON.stringify(report, null, 2));
   } else {
     res.type('text/markdown; charset=utf-8').send(toMarkdown(report));
+  }
+});
+
+app.get('/api/reports/:id', requireAuth, async (req, res) => {
+  try {
+    const report = await findReport(req.params.id);
+    if (!report) return res.status(404).json({ error: 'Report not found.' });
+    res.json(report);
+  } catch (err) {
+    console.error('[compass] could not load report:', err.message);
+    res.status(500).json({ error: 'Could not load the report.' });
+  }
+});
+
+app.delete('/api/reports/:id', requireAuth, async (req, res) => {
+  try {
+    res.json({ removed: await deleteReport(req.params.id) });
+  } catch (err) {
+    console.error('[compass] could not delete report:', err.message);
+    res.status(500).json({ error: 'Could not delete the report.' });
   }
 });
 

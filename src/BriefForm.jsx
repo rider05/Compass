@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { sections, allQuestions } from './questions.js';
 
 const emptyMeta = { name: '', date: '', org: '', contact: '' };
 const navLabels = ['About', 'Users', 'Features', 'Design', 'Devices', 'Content', 'Timeline', 'Support', 'Final'];
+const DRAFT_KEY = 'compass-draft';
 
 export default function BriefForm() {
   const [meta, setMeta] = useState(emptyMeta);
@@ -10,6 +11,34 @@ export default function BriefForm() {
   const [other, setOther] = useState({});
   const [status, setStatus] = useState('idle');
   const [error, setError] = useState('');
+  const [draftRestored, setDraftRestored] = useState(false);
+
+  /* Restore a draft from this browser, then keep it updated as the client types. */
+  useEffect(() => {
+    try {
+      const draft = JSON.parse(localStorage.getItem(DRAFT_KEY));
+      if (draft && (draft.meta || draft.answers || draft.other)) {
+        setMeta({ ...emptyMeta, ...draft.meta });
+        setAnswers(draft.answers || {});
+        setOther(draft.other || {});
+        setDraftRestored(true);
+      }
+    } catch { /* no usable draft */ }
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ meta, answers, other }));
+    } catch { /* storage may be blocked */ }
+  }, [meta, answers, other]);
+
+  function discardDraft() {
+    try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+    setMeta(emptyMeta);
+    setAnswers({});
+    setOther({});
+    setDraftRestored(false);
+  }
 
   function toggle(q, option) {
     setAnswers(prev => {
@@ -65,6 +94,7 @@ export default function BriefForm() {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || 'Could not submit the brief.');
       }
+      try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
       setStatus('done');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
@@ -72,6 +102,12 @@ export default function BriefForm() {
       setError(err.message);
     }
   }
+
+  const answeredCount = allQuestions.filter(q => {
+    const a = answers[q.id];
+    const hasAnswer = Array.isArray(a) ? a.length > 0 : typeof a === 'string' && a.trim() !== '';
+    return hasAnswer || Boolean((other[q.id] || '').trim());
+  }).length;
 
   if (status === 'done') {
     return (
@@ -131,6 +167,13 @@ export default function BriefForm() {
             <label>Business / organization<input type="text" value={meta.org} onChange={e => setMeta({ ...meta, org: e.target.value })} /></label>
             <label>Email / phone<input type="text" value={meta.contact} onChange={e => setMeta({ ...meta, contact: e.target.value })} /></label>
           </div>
+
+          {draftRestored && (
+            <p className="draft-hint">
+              Draft restored from your last visit.
+              <button type="button" className="link-btn" onClick={discardDraft}>Start fresh</button>
+            </p>
+          )}
 
           {sections.map(s => (
             <section key={s.num} id={`s${s.num}`}>
@@ -204,7 +247,9 @@ export default function BriefForm() {
             <button className="btn" type="submit" disabled={status === 'saving'}>
               {status === 'saving' ? 'Sending...' : 'Submit your brief'}
             </button>
-            <p className="submit-hint">Your answers are sent directly to the developer.</p>
+            <p className="submit-hint">
+              {answeredCount} of {allQuestions.length} questions answered. Your answers are sent directly to the developer.
+            </p>
             {status === 'error' && <p className="form-error" role="alert">{error}</p>}
           </div>
         </form>
