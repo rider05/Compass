@@ -1028,14 +1028,15 @@ section { margin-top: 52px; scroll-margin-top: 72px; }
   to { transform: rotate(0deg); }
 }
 
-/* Theme switch wipes in from the toggle button */
+/* Theme switch wipes in from the toggle button.
+   Scoped to theme transitions only (see `types: ['theme']` in Header.jsx). */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
 }
 
-::view-transition-new(root) { animation: vt-reveal .55s var(--ease-out); }
+html:active-view-transition-type(theme)::view-transition-new(root) { animation: vt-reveal .55s var(--ease-out); }
 
 @keyframes vt-reveal {
   from { clip-path: circle(0 at var(--vt-x, 50%) var(--vt-y, 0)); }
@@ -1047,7 +1048,8 @@ section { margin-top: 52px; scroll-margin-top: 72px; }
   .masthead h1, .lede, .masthead-chips, .why, .meta,
   .sec-head, .q, .opt:has(input:checked), .compass-needle, .login-needle,
   .wizard-step, .wizard-tick.is-current, .done-panel { animation: none !important; }
-  ::view-transition-new(root) { animation: none !important; }
+  ::view-transition-new(root),
+  html:active-view-transition-type(theme)::view-transition-new(root) { animation: none !important; }
 }
 
 /* ---------- Responsive ---------- */

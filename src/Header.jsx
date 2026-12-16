@@ -28,7 +28,7 @@ export function Masthead() {
       const r = btnRef.current.getBoundingClientRect();
       document.documentElement.style.setProperty('--vt-x', `${r.left + r.width / 2}px`);
       document.documentElement.style.setProperty('--vt-y', `${r.top + r.height / 2}px`);
-      document.startViewTransition(apply);
+      document.startViewTransition({ update: apply, types: ['theme'] });
     } else {
       apply();
     }
